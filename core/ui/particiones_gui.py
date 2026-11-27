@@ -49,7 +49,7 @@ class VistaParticiones(ctk.CTkToplevel):
         self.configure(fg_color=FONDO_CALCULADORA)
         self.title("Matrices Particionadas y Operaciones por Bloques")
         self.geometry("1120x850")
-        self.minsize(850, 650)
+        self.minsize(640, 480)
         self.protocol("WM_DELETE_WINDOW", self.al_cerrar)
         self.nombres_matrices = tuple(
             chr(ord("A") + indice) for indice in range(self.MAX_MATRICES)
@@ -128,7 +128,7 @@ class VistaParticiones(ctk.CTkToplevel):
         self.configuracion = ctk.CTkScrollableFrame(
             self,
             label_text="Dimensiones, particiones y coeficientes",
-            height=145,
+            height=105,
             **estilo_panel_contenedor(),
         )
         self.configuracion.pack(fill="x", padx=15, pady=4)
@@ -141,6 +141,7 @@ class VistaParticiones(ctk.CTkToplevel):
         self.area_matrices = ctk.CTkScrollableFrame(
             self,
             label_text="Matrices de entrada",
+            height=125,
             **estilo_panel_contenedor(),
         )
         self.area_matrices.pack(fill="both", expand=True, padx=15, pady=6)
@@ -152,20 +153,50 @@ class VistaParticiones(ctk.CTkToplevel):
         self.editor_a = self.editores["A"]
         self.editor_b = self.editores["B"]
 
-        acciones = ctk.CTkFrame(self, fg_color="transparent")
-        acciones.pack(fill="x", padx=15, pady=4)
+        self.acciones = ctk.CTkFrame(self, fg_color="transparent")
+        self.acciones.pack(fill="x", padx=15, pady=4)
         ctk.CTkButton(
-            acciones,
+            self.acciones,
             text="Calcular",
             **estilo_boton_principal(),
             command=self.calcular,
         ).pack(side="left")
 
-        contenedor_resultado, self.texto_resultado, self.zoom_resultado = (
-            crear_consola_resultados(self, tamano=12, height=190)
+        self.contenedor_resultado, self.texto_resultado, self.zoom_resultado = (
+            crear_consola_resultados(self, tamano=12, height=105)
         )
-        contenedor_resultado.pack(fill="both", padx=15, pady=(4, 14))
+        self.contenedor_resultado.pack(
+            fill="both", expand=True, padx=15, pady=(4, 10)
+        )
         self.cambiar_operacion(self.OPERACIONES[0])
+        self._layout_compacto = None
+        self.bind("<Configure>", self._ajustar_disposicion, add="+")
+
+    def _ajustar_disposicion(self, evento):
+        if evento.widget is not self:
+            return
+        compacto = evento.height < 760
+        if compacto == self._layout_compacto:
+            return
+        self._layout_compacto = compacto
+
+        self.area_matrices.pack_forget()
+        self.acciones.pack_forget()
+        self.contenedor_resultado.pack_forget()
+        if compacto:
+            self.acciones.pack(fill="x", padx=15, pady=4)
+            self.contenedor_resultado.pack(
+                fill="both",
+                padx=15,
+                pady=(4, 10),
+            )
+            self.area_matrices.pack(fill="both", expand=True, padx=15, pady=6)
+        else:
+            self.area_matrices.pack(fill="both", expand=True, padx=15, pady=6)
+            self.acciones.pack(fill="x", padx=15, pady=4)
+            self.contenedor_resultado.pack(
+                fill="both", padx=15, pady=(4, 10)
+            )
 
     def _crear_controles_matriz(self, nombre, indice):
         panel = ctk.CTkFrame(self.configuracion, **estilo_panel_contenedor())

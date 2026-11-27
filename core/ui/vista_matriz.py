@@ -307,6 +307,7 @@ class VistaMatriz(ctk.CTkToplevel):
         ).pack(pady=(10, 4))
         self.txt_previsualizacion = ctk.CTkTextbox(
             self.frame_previsualizacion,
+            height=120,
             font=("Consolas", 12),
             **estilo_consola_resultado(),
         )
@@ -363,6 +364,7 @@ class VistaMatriz(ctk.CTkToplevel):
             crear_consola_resultados(
                 self.frame_inf,
                 tamano=12,
+                height=110,
                 al_copiar=(
                     self._recorrido.copia_completada
                     if self._recorrido is not None

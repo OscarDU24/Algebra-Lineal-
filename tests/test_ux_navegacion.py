@@ -75,6 +75,64 @@ class PreferenciasTests(_ConfigTemporal):
         self.assertNotIn(repositorio, [carpeta, *carpeta.parents])
 
 
+class AjusteVentanaTests(unittest.TestCase):
+    def test_ajuste_reduce_geometria_y_minimo_en_pantalla_baja_con_dpi(self):
+        from core.ui.navegacion import ajustar_a_contenido
+
+        class VentanaFalsa:
+            geometria = None
+            minimo = (850, 650)
+            _min_width = 850
+            _min_height = 650
+
+            def winfo_exists(self):
+                return True
+
+            def winfo_ismapped(self):
+                return True
+
+            def update_idletasks(self):
+                pass
+
+            def winfo_width(self):
+                return 1375
+
+            def winfo_height(self):
+                return 975
+
+            def winfo_reqwidth(self):
+                return 1375
+
+            def winfo_reqheight(self):
+                return 975
+
+            def winfo_screenwidth(self):
+                return 1366
+
+            def winfo_screenheight(self):
+                return 768
+
+            def minsize(self, ancho=None, alto=None):
+                if ancho is not None and alto is not None:
+                    self.minimo = (ancho, alto)
+                    self._min_width = ancho
+                    self._min_height = alto
+                return self.minimo
+
+            def geometry(self, valor):
+                self.geometria = valor
+
+        ventana = VentanaFalsa()
+        with mock.patch(
+            "customtkinter.windows.widgets.scaling.ScalingTracker.get_window_scaling",
+            return_value=1.25,
+        ):
+            ajustar_a_contenido(ventana)
+
+        self.assertEqual(ventana.geometria, "1061x550")
+        self.assertEqual(ventana.minimo, (850, 550))
+
+
 class PreparacionTests(_ConfigTemporal):
     def test_solo_cuenta_modulos_distintos_y_persiste_al_recargar(self):
         from core.ui import preparacion
@@ -643,6 +701,59 @@ class BancoLinealTests(_ConTk):
         self.assertIn("MATRIZ A × B × C REENSAMBLADA", salida)
         self.assertIn("[ 6   0 ]", salida)
         vista.al_cerrar()
+
+
+class SmallScreenLayoutTests(_ConTk):
+    def test_terminales_quedan_visibles_a_1366x768(self):
+        from core.ui.navegacion import ajustar_a_contenido
+        from core.ui.particiones_gui import VistaParticiones
+        from core.ui.vista_matricial import VistaMatricial
+        from core.ui.vista_matriz import VistaMatriz
+
+        casos = (
+            (VistaMatricial, lambda vista: vista.texto_resultado),
+            (VistaMatriz, lambda vista: vista.txt_resultados),
+            (VistaParticiones, lambda vista: vista.texto_resultado),
+        )
+        for clase, obtener_terminal in casos:
+            with self.subTest(vista=clase.__name__):
+                vista = clase(self.root)
+                vista.geometry("1120x850+-4000+-4000")
+                vista.deiconify()
+                vista.update()
+                with (
+                    mock.patch.object(vista, "winfo_screenwidth", return_value=1366),
+                    mock.patch.object(vista, "winfo_screenheight", return_value=768),
+                    mock.patch(
+                        "customtkinter.windows.widgets.scaling.ScalingTracker.get_window_scaling",
+                        return_value=1.0,
+                    ),
+                ):
+                    ajustar_a_contenido(vista)
+                vista.update()
+                terminal = obtener_terminal(vista)
+                margen_inferior_terminal = (
+                    terminal.winfo_rooty()
+                    - vista.winfo_rooty()
+                    + terminal.winfo_height()
+                )
+                self.assertLessEqual(
+                    vista.winfo_height(),
+                    688,
+                    f"geometry={vista.geometry()}",
+                )
+                self.assertLessEqual(
+                    margen_inferior_terminal,
+                    vista.winfo_height(),
+                    (
+                        f"terminal bottom={margen_inferior_terminal}, "
+                        f"window={vista.winfo_height()}, children="
+                        f"{[(child.winfo_class(), child.winfo_y(), child.winfo_height()) for child in vista.winfo_children()]}"
+                    ),
+                )
+                self.assertGreaterEqual(terminal.winfo_height(), 60)
+                self.assertTrue(terminal.master.controles_zoom.winfo_ismapped())
+                vista.destroy()
 
 
 class DashboardRegresoTests(_ConTk):

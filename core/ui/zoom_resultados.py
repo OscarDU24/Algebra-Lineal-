@@ -274,6 +274,7 @@ def crear_consola_resultados(
         setattr(barra, atributo, getattr(barra_acciones, atributo))
     contenedor.barra = barra
     controles = crear_controles_zoom(barra_zoom, zoom)
+    controles.pack(anchor="e")
     contenedor.controles_zoom = controles
 
     def ajustar_disposicion(evento):

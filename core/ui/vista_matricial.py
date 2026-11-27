@@ -308,6 +308,7 @@ class VistaMatricial(ctk.CTkToplevel):
 
         self.txt_previsualizacion = ctk.CTkTextbox(
             self.frame_previsualizacion,
+            height=120,
             font=("Consolas", 12),
             **estilo_consola_resultado(),
         )
@@ -395,7 +396,7 @@ class VistaMatricial(ctk.CTkToplevel):
         # RESULTADO
         # ----------------------------------------------------
         contenedor_resultado, self.texto_resultado, self.zoom_resultado = (
-            crear_consola_resultados(self.frame_inferior, tamano=12, height=180)
+            crear_consola_resultados(self.frame_inferior, tamano=12, height=110)
         )
         # Una columna extra con peso permite que la consola ocupe todo el ancho
         # sin estirar los controles de la fila superior.

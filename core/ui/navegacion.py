@@ -279,11 +279,12 @@ def _cancelar(ventana, trabajo):
 
 
 def ajustar_a_contenido(ventana, margen_vertical=80, margen_horizontal=40):
-    """Agranda la ventana si su contenido no cabe, sin exceder la pantalla.
+    """Ajusta la ventana al contenido y la limita al área visible.
 
-    Algunas vistas piden una geometría menor que su contenido y recortaban los
-    controles inferiores. Aquí solo se agranda (nunca se reduce lo que el
-    usuario o la vista eligieron) y se limita al área visible de la pantalla.
+    La geometría y los tamaños mínimos se expresan en unidades lógicas de Tk,
+    mientras que las dimensiones de pantalla y ``winfo`` están escaladas por
+    DPI. Limita ambos para que una ventana secundaria no quede detrás de la
+    barra de tareas en pantallas bajas o con escalado de Windows.
     """
     try:
         from customtkinter.windows.widgets.scaling import ScalingTracker
@@ -296,6 +297,19 @@ def ajustar_a_contenido(ventana, margen_vertical=80, margen_horizontal=40):
         actual_h = ventana.winfo_height()
         disponible_w = ventana.winfo_screenwidth() - margen_horizontal
         disponible_h = ventana.winfo_screenheight() - margen_vertical
+        if disponible_w <= 0 or disponible_h <= 0:
+            return
+
+        minimo_w = getattr(ventana, "_min_width", 0) or 0
+        minimo_h = getattr(ventana, "_min_height", 0) or 0
+        maximo_logico_w = max(1, round(disponible_w / escala))
+        maximo_logico_h = max(1, round(disponible_h / escala))
+        if minimo_w * escala > disponible_w or minimo_h * escala > disponible_h:
+            ventana.minsize(
+                min(minimo_w, maximo_logico_w),
+                min(minimo_h, maximo_logico_h),
+            )
+
         nuevo_w = min(max(actual_w, ventana.winfo_reqwidth()), disponible_w)
         nuevo_h = min(max(actual_h, ventana.winfo_reqheight()), disponible_h)
         if (nuevo_w, nuevo_h) != (actual_w, actual_h):
