@@ -1,3 +1,5 @@
+import tkinter as tk
+
 from core.ui.ctk_compat import ctk
 from core.ui.audio_manager import reproducir_sonido_error
 from core.ui.zoom_resultados import crear_consola_resultados, escribir_consola
@@ -50,13 +52,83 @@ ctk.set_default_color_theme("blue")
 
 class VistaMatriz(ctk.CTkToplevel):
 
-    def __init__(self, master):
+    EJEMPLOS = {
+        "Ejemplo inicial · sistema 3×3": {
+            "matriz": (
+                ("2", "1", "-1", "8"),
+                ("-3", "-1", "2", "-11"),
+                ("-2", "1", "2", "-3"),
+            ),
+            "descripcion": "Sistema 3×3 con solución única (2, 3, -1).",
+        },
+        "Ej. 11 · sistema 5×5": {
+            "matriz": (
+                ("0", "2", "-3", "1", "4", "-18"),
+                ("3", "0", "2", "-4", "1", "6"),
+                ("-2", "5", "0", "3", "-2", "-2"),
+                ("4", "-1", "3", "0", "-3", "24"),
+                ("1", "-3", "-2", "5", "0", "4"),
+            ),
+            "descripcion": "Sistema lineal de cinco ecuaciones y cinco incógnitas.",
+        },
+        "Ej. 50 · producción (3×4)": {
+            "matriz": (
+                ("2", "1", "-1", "3", "8"),
+                ("1", "-2", "2", "1", "-1"),
+                ("3", "1", "1", "-2", "5"),
+            ),
+            "descripcion": "Tres restricciones y cuatro incógnitas.",
+        },
+        "Ej. 51 · distribución (5×4)": {
+            "matriz": (
+                ("1", "1", "1", "1", "10"),
+                ("2", "-1", "1", "2", "7"),
+                ("1", "2", "-1", "1", "4"),
+                ("3", "1", "2", "3", "17"),
+                ("2", "3", "1", "3", "14"),
+            ),
+            "descripcion": "Cinco restricciones y cuatro incógnitas.",
+        },
+        "Ej. 52 · materiales (4×5)": {
+            "matriz": (
+                ("1", "2", "-1", "1", "1", "6"),
+                ("2", "-1", "1", "3", "-1", "2"),
+                ("3", "1", "2", "-1", "2", "9"),
+                ("1", "3", "1", "2", "1", "8"),
+            ),
+            "descripcion": "Cuatro restricciones y cinco incógnitas.",
+        },
+        "Ej. 53 · personal (6×4)": {
+            "matriz": (
+                ("1", "1", "1", "1", "12"),
+                ("2", "-1", "1", "1", "8"),
+                ("1", "2", "-1", "1", "5"),
+                ("3", "1", "2", "2", "21"),
+                ("2", "1", "1", "3", "18"),
+                ("1", "-1", "1", "-1", "1"),
+            ),
+            "descripcion": "Seis restricciones y cuatro incógnitas.",
+        },
+        "Ej. 54 · mezcla (3×5)": {
+            "matriz": (
+                ("1", "1", "1", "1", "1", "20"),
+                ("2", "-1", "3", "1", "-2", "4"),
+                ("1", "3", "-1", "2", "1", "11"),
+            ),
+            "descripcion": "Tres restricciones y cinco incógnitas.",
+        },
+    }
+
+    def __init__(self, master, recorrido=None):
         super().__init__(master)
         
         self.master_dashboard = master
+        self._recorrido = recorrido
+        self.panel_recorrido = None
+        self._resaltados_recorrido = {}
 
         self.title("Resolver Sistemas de Ecuaciones Lineales")
-        self.geometry("980x780")
+        self.geometry("1340x780" if recorrido is not None else "980x780")
         
         # Asegurar foco en la ventana secundaria
         self.lift()
@@ -69,12 +141,40 @@ class VistaMatriz(ctk.CTkToplevel):
         # El checkbox solo afecta al modo inversa: permite usar b para resolver Ax=b.
         self.incluir_b_variable = ctk.BooleanVar(value=False)
 
+        self._contenedor_principal = self
+        if recorrido is not None:
+            from core.ui.bienvenida import PanelRecorrido
+
+            self.panel_recorrido = PanelRecorrido(
+                self,
+                anterior=recorrido.anterior,
+                salir=recorrido.salir,
+                siguiente=recorrido.siguiente,
+            )
+            self.panel_recorrido.pack(
+                side="right", fill="y", padx=(0, 12), pady=(8, 12)
+            )
+            self._contenedor_principal = ctk.CTkFrame(
+                self, fg_color="transparent"
+            )
+            self._contenedor_principal.pack(
+                side="left", fill="both", expand=True
+            )
+
         self.crear_frame_superior()
         self.crear_frame_central()
         self.crear_frame_inferior()
 
         self.generar_cuadricula_matriz()
-        instalar_navegacion(self, "matriz", al_cargar_ejemplo=self.cargar_ejemplo)
+        self._barra_navegacion = instalar_navegacion(
+            self,
+            "matriz",
+            al_cargar_ejemplo=self.cargar_ejemplo,
+            opciones_ejemplo=self.EJEMPLOS,
+            al_seleccionar_ejemplo=self.seleccionar_ejemplo,
+        )
+        if self._recorrido is not None:
+            self._activar_recorrido()
 
     def cargar_ejemplo(self):
         """Carga un sistema 3×3 de ejemplo; no ejecuta el cálculo."""
@@ -94,6 +194,46 @@ class VistaMatriz(ctk.CTkToplevel):
             "Ejemplo cargado: 2x + y − z = 8, −3x − y + 2z = −11, −2x + y + 2z = −3.\n"
             "Elija el método y pulse el botón de cálculo."
         )
+        if self._recorrido is not None:
+            self._recorrido.ejemplo_cargado()
+        return True
+
+    def seleccionar_ejemplo(self, nombre):
+        """Carga un ejercicio lineal del banco sin ejecutar la eliminación."""
+        try:
+            ejemplo = self.EJEMPLOS[nombre]
+        except KeyError as error:
+            raise ValueError(f"Ejemplo de matrices no reconocido: {nombre}") from error
+
+        matriz = ejemplo["matriz"]
+        actuales = [
+            entrada.get()
+            for fila in self.matriz_entries
+            for entrada in fila
+        ]
+        nuevos = [valor for fila in matriz for valor in fila]
+        if not confirmar_reemplazo(self, actuales, nuevos):
+            return False
+
+        filas = len(matriz)
+        variables = len(matriz[0]) - 1
+        escribir_campo(self.entry_m, str(filas))
+        escribir_campo(self.entry_n, str(variables))
+        if self.modo_matriz_pura:
+            self.opcion_metodo.set("Método Escalonado")
+            self.al_cambiar_metodo("Método Escalonado")
+        else:
+            self.opcion_metodo.set("Método Escalonado")
+        self.opcion_numform.set("Fracciones")
+        self.generar_cuadricula_matriz()
+        for entradas, valores in zip(self.matriz_entries, matriz):
+            for entrada, valor in zip(entradas, valores):
+                escribir_campo(entrada, valor)
+        self.actualizar_previsualizacion()
+        self._escribir_en_visor(
+            f"{nombre} cargado: {ejemplo['descripcion']} "
+            "Elija el método y pulse «Resolver Sistema»."
+        )
         return True
 
     def al_cerrar(self):
@@ -103,7 +243,9 @@ class VistaMatriz(ctk.CTkToplevel):
 
     def crear_frame_superior(self):
         """Frame de controles iniciales: dimensiones, generación y reinicio."""
-        self.frame_sup = ctk.CTkFrame(self, **estilo_panel_contenedor())
+        self.frame_sup = ctk.CTkFrame(
+            self._contenedor_principal, **estilo_panel_contenedor()
+        )
         self.frame_sup.pack(pady=10, padx=20, fill="x")
 
         lbl_titulo = ctk.CTkLabel(self.frame_sup, text="Dimensiones:", text_color="#ffffff", font=ctk.CTkFont(size=14, weight="bold"))
@@ -123,15 +265,27 @@ class VistaMatriz(ctk.CTkToplevel):
         self.entry_n.insert(0, "3")
         self.entry_n.pack(side="left", padx=5)
 
-        btn_generar = ctk.CTkButton(self.frame_sup, text="Generar Matriz", **estilo_boton_secundario(), command=self.generar_cuadricula_matriz)
-        btn_generar.pack(side="left", padx=15)
+        self.btn_generar = ctk.CTkButton(
+            self.frame_sup,
+            text="Generar Matriz",
+            **estilo_boton_secundario(),
+            command=self.generar_cuadricula_matriz,
+        )
+        self.btn_generar.pack(side="left", padx=15)
 
-        btn_limpiar = ctk.CTkButton(self.frame_sup, text="Limpiar entradas", **estilo_boton_secundario(), command=self.limpiar_entradas)
-        btn_limpiar.pack(side="left", padx=5)
+        self.btn_limpiar = ctk.CTkButton(
+            self.frame_sup,
+            text="Limpiar entradas",
+            **estilo_boton_secundario(),
+            command=self.limpiar_entradas,
+        )
+        self.btn_limpiar.pack(side="left", padx=5)
 
     def crear_frame_central(self):
         """Frame dinámico con barra de desplazamiento para la matriz aumentada."""
-        self.frame_central = ctk.CTkFrame(self, **estilo_panel_contenedor())
+        self.frame_central = ctk.CTkFrame(
+            self._contenedor_principal, **estilo_panel_contenedor()
+        )
         self.frame_central.pack(pady=10, padx=20, fill="both", expand=True)
         self.frame_centro = ctk.CTkScrollableFrame(
             self.frame_central,
@@ -161,7 +315,9 @@ class VistaMatriz(ctk.CTkToplevel):
 
     def crear_frame_inferior(self):
         """Frame de controles de cálculo y visor de resultados."""
-        self.frame_inf = ctk.CTkFrame(self, **estilo_panel_contenedor())
+        self.frame_inf = ctk.CTkFrame(
+            self._contenedor_principal, **estilo_panel_contenedor()
+        )
         self.frame_inf.pack(pady=10, padx=20, fill="both", expand=True)
 
         subframe_acciones = ctk.CTkFrame(self.frame_inf, fg_color="transparent")
@@ -204,10 +360,193 @@ class VistaMatriz(ctk.CTkToplevel):
         self.btn_resolver.pack(side="left")
 
         contenedor_resultados, self.txt_resultados, self.zoom_resultados = (
-            crear_consola_resultados(self.frame_inf, tamano=12)
+            crear_consola_resultados(
+                self.frame_inf,
+                tamano=12,
+                al_copiar=(
+                    self._recorrido.copia_completada
+                    if self._recorrido is not None
+                    else None
+                ),
+            )
         )
         contenedor_resultados.pack(pady=10, padx=10, fill="both", expand=True)
+        self.contenedor_resultados = contenedor_resultados
+        self.controles_zoom = contenedor_resultados.controles_zoom
         self._escribir_en_visor("Ingrese los coeficientes en la matriz y presione 'Resolver Sistema'...")
+        if self._recorrido is not None:
+            self.zoom_resultados.agregar_observador(
+                self._recorrido.zoom_cambiado
+            )
+
+    def _activar_recorrido(self):
+        self._barra_navegacion.boton_ayuda.configure(state="disabled")
+        self._barra_navegacion.boton_volver.configure(state="disabled")
+        self._barra_navegacion.selector_ejemplo.configure(state="disabled")
+        self.zoom_resultados.agregar_observador(self._actualizar_zoom_recorrido)
+        self._aplicar_paso_recorrido(
+            self._recorrido.estado,
+            self._recorrido.definicion.contenido(
+                self._recorrido.estado, self._recorrido
+            ),
+        )
+        self._recorrido.vista_abierta(self)
+
+    def _aplicar_paso_recorrido(self, estado, contenido):
+        if self.panel_recorrido is None:
+            return
+        self.panel_recorrido.mostrar(
+            contenido["paso"],
+            contenido["total"],
+            contenido["titulo"],
+            contenido["descripcion"],
+            anterior_habilitado=contenido["anterior"],
+            siguiente_habilitado=contenido["siguiente"],
+        )
+        self._limpiar_resaltados_recorrido()
+        widgets = {
+            "ejemplo": self._barra_navegacion.boton_cargar_ejemplo,
+            "campos": self.frame_central,
+            "calcular": self.btn_resolver,
+            "resultado": self.contenedor_resultados,
+            "copiar": self.contenedor_resultados.barra.boton_copiar,
+            "zoom": self.controles_zoom.boton_mas,
+        }
+        widget = widgets.get(estado)
+        if widget is not None:
+            self._resaltar_recorrido(widget, estado, True)
+
+        self._barra_navegacion.boton_cargar_ejemplo.configure(
+            state=(
+                "normal"
+                if estado in {"ejemplo", "campos", "calcular"}
+                else "disabled"
+            )
+        )
+        self._barra_navegacion.selector_ejemplo.configure(state="disabled")
+        self.btn_generar.configure(state="disabled")
+        self.btn_limpiar.configure(state="disabled")
+        self.entry_m.configure(state="disabled")
+        self.entry_n.configure(state="disabled")
+        self.opcion_metodo.configure(state="disabled")
+        self.opcion_numform.configure(state="disabled")
+        self.btn_resolver.configure(
+            state="normal" if estado == "calcular" else "disabled"
+        )
+        entradas_bloqueadas = estado in {"resultado", "copiar", "zoom"}
+        for fila in self.matriz_entries:
+            for entrada in fila:
+                entrada.configure(
+                    state="disabled" if entradas_bloqueadas else "normal"
+                )
+        self._actualizar_zoom_recorrido(self.zoom_resultados.nivel)
+
+    def _actualizar_zoom_recorrido(self, nivel):
+        habilitado = (
+            self._recorrido is not None
+            and self._recorrido.estado == "zoom"
+        )
+        self.controles_zoom.boton_mas.configure(
+            state="normal" if habilitado and nivel < 200 else "disabled"
+        )
+        self.controles_zoom.boton_menos.configure(
+            state="normal" if habilitado and nivel > 50 else "disabled"
+        )
+        self.controles_zoom.boton_nivel.configure(
+            state="normal" if habilitado else "disabled"
+        )
+
+    def _resaltar_recorrido(self, widget, clave, activo):
+        if activo:
+            try:
+                self._resaltados_recorrido[clave] = (
+                    widget.cget("border_color"),
+                    widget.cget("border_width"),
+                )
+                widget.configure(border_color="#fe0000", border_width=2)
+            except (AttributeError, tk.TclError):
+                return
+        else:
+            valores = self._resaltados_recorrido.pop(clave, None)
+            if valores is not None:
+                widget.configure(
+                    border_color=valores[0], border_width=valores[1]
+                )
+
+    def _limpiar_resaltados_recorrido(self):
+        widgets = {
+            "ejemplo": self._barra_navegacion.boton_cargar_ejemplo,
+            "campos": self.frame_central,
+            "calcular": self.btn_resolver,
+            "resultado": self.contenedor_resultados,
+            "copiar": self.contenedor_resultados.barra.boton_copiar,
+            "zoom": self.controles_zoom.boton_mas,
+        }
+        for clave, widget in widgets.items():
+            self._resaltar_recorrido(widget, clave, False)
+
+    def aplicar_paso_recorrido(self, estado, contenido):
+        self._aplicar_paso_recorrido(estado, contenido)
+
+    def desactivar_recorrido(self):
+        if self._recorrido is None:
+            return
+        self._recorrido = None
+        self._limpiar_resaltados_recorrido()
+        self.panel_recorrido.destroy()
+        self.panel_recorrido = None
+        self._barra_navegacion.boton_ayuda.configure(state="normal")
+        self._barra_navegacion.boton_volver.configure(state="normal")
+        self._barra_navegacion.selector_ejemplo.configure(state="normal")
+        self._barra_navegacion.boton_cargar_ejemplo.configure(state="normal")
+        for control in (
+            self.btn_generar,
+            self.btn_limpiar,
+            self.entry_m,
+            self.entry_n,
+            self.opcion_metodo,
+            self.opcion_numform,
+            self.btn_resolver,
+        ):
+            control.configure(state="normal")
+        for fila in self.matriz_entries:
+            for entrada in fila:
+                entrada.configure(state="normal")
+        self._actualizar_zoom_recorrido(self.zoom_resultados.nivel)
+
+    def terminar_recorrido(self, usar, otro, menu):
+        if self._recorrido is None:
+            return
+        self._recorrido = None
+        self._limpiar_resaltados_recorrido()
+        self._barra_navegacion.boton_ayuda.configure(state="normal")
+        self._barra_navegacion.boton_volver.configure(state="normal")
+        self._barra_navegacion.selector_ejemplo.configure(state="normal")
+        self._barra_navegacion.boton_cargar_ejemplo.configure(state="normal")
+        for control in (
+            self.btn_generar,
+            self.btn_limpiar,
+            self.entry_m,
+            self.entry_n,
+            self.opcion_metodo,
+            self.opcion_numform,
+            self.btn_resolver,
+        ):
+            control.configure(state="normal")
+        for fila in self.matriz_entries:
+            for entrada in fila:
+                entrada.configure(state="normal")
+        self._actualizar_zoom_recorrido(self.zoom_resultados.nivel)
+        self.panel_recorrido.mostrar_fin(usar=usar, otro=otro, menu=menu)
+
+    def cerrar_panel_fin_recorrido(self):
+        if self.panel_recorrido is not None:
+            self.panel_recorrido.destroy()
+            self.panel_recorrido = None
+
+    def mostrar_fin_recorrido(self):
+        if self.panel_recorrido is not None:
+            self.panel_recorrido.mostrar_fin()
 
     def generar_cuadricula_matriz(self, valores_matriz=None):
         modo_matriz_pura = self.opcion_metodo.get() == "Matriz pura (A⁻¹)"
@@ -724,10 +1063,51 @@ class VistaMatriz(ctk.CTkToplevel):
             salida.append("El sistema posee infinitas soluciones en función de las variables libres.")
             salida.append(f"Variables dependientes (con pivote): {[f'x{c + 1}' for c in columnas_pivote]}")
             salida.append(f"Variables libres: {[f'x{c + 1}' for c in sorted(vars_libres)]}")
+            parametrica = resultado["solucion_parametrica"]
+            parametros = parametrica["variables_libres"]
+            salida.append(f"Cantidad de variables libres: {len(parametros)}")
+            salida.append("Representación paramétrica:")
+            for indice, componente in enumerate(parametrica["componentes"]):
+                terminos = []
+                constante = componente["constante"]
+                if constante != 0:
+                    terminos.append(self._formatear_valor(constante, formato))
+                for parametro in parametros:
+                    coeficiente = componente["coeficientes"][parametro]
+                    if coeficiente == 0:
+                        continue
+                    signo = "-" if coeficiente < 0 else "+"
+                    magnitud = abs(coeficiente)
+                    coeficiente_texto = (
+                        ""
+                        if magnitud == 1
+                        else self._formatear_valor(magnitud, formato) + "·"
+                    )
+                    termino = f"{coeficiente_texto}t{parametro + 1}"
+                    if terminos:
+                        terminos.append(f" {signo} {termino}")
+                    else:
+                        terminos.append(
+                            f"-{termino}" if signo == "-" else termino
+                        )
+                expresion = "".join(terminos) if terminos else "0"
+                salida.append(f"  x{indice + 1} = {expresion}")
 
         else:
             salida.append("--- Sistema Inconsistente ---")
             salida.append("El sistema no tiene solución.")
-            salida.append("Se detectó una contradicción del tipo 0 = k (con k distinto de 0).")
+            for indice, fila in enumerate(matriz_resultado):
+                if all(abs(valor) <= 1e-9 for valor in fila[:-1]) and abs(
+                    fila[-1]
+                ) > 1e-9:
+                    termino = self._formatear_valor(fila[-1], formato)
+                    salida.append(
+                        f"Contradicción en la fila {indice + 1}: 0 = {termino}."
+                    )
+                    break
 
         self._escribir_en_visor("\n".join(salida))
+        if self._recorrido is not None:
+            self._recorrido.calculo_completado(
+                self.txt_resultados.get("1.0", "end-1c")
+            )

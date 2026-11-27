@@ -5,6 +5,52 @@ from core.determinantes import operaciones_determinantes as op
 
 
 class OperacionesDeterminantesTests(unittest.TestCase):
+    def test_vista_muestra_inversa_y_verifica_producto(self):
+        from core.ui.vista_determinantes import VistaDeterminantes
+
+        class Selector:
+            def __init__(self, valor):
+                self.valor = valor
+
+            def get(self):
+                return self.valor
+
+        class VistaSimulada:
+            _leer_matriz = lambda self: [[1, 2], [3, 4]]
+            menu_formato = Selector("Fracciones")
+            menu_metodo = Selector("LU / Triangulación")
+            mostrar_resultado = lambda self, texto: setattr(self, "salida", texto)
+
+        vista = VistaSimulada()
+        VistaDeterminantes.calcular(vista)
+
+        self.assertIn("MATRIZ INVERSA A⁻¹", vista.salida)
+        self.assertIn("[ -2   1 ]", vista.salida)
+        self.assertIn("COMPROBACIÓN A · A⁻¹ = I", vista.salida)
+        self.assertIn("coincide con la matriz identidad", vista.salida)
+
+    def test_vista_informa_que_una_matriz_singular_no_tiene_inversa(self):
+        from core.ui.vista_determinantes import VistaDeterminantes
+
+        class Selector:
+            def __init__(self, valor):
+                self.valor = valor
+
+            def get(self):
+                return self.valor
+
+        class VistaSimulada:
+            _leer_matriz = lambda self: [[1, 2], [2, 4]]
+            menu_formato = Selector("Fracciones")
+            menu_metodo = Selector("LU / Triangulación")
+            mostrar_resultado = lambda self, texto: setattr(self, "salida", texto)
+
+        vista = VistaSimulada()
+        VistaDeterminantes.calcular(vista)
+
+        self.assertIn("A es singular", vista.salida)
+        self.assertIn("no existe A⁻¹", vista.salida)
+
     def test_determinante_lu_aplica_signo_por_intercambio(self):
         matriz = [[0, 2], [1, 3]]
 

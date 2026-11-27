@@ -2,6 +2,8 @@
 # VISTA - SISTEMAS NUMÉRICOS
 # ============================================================
 
+import tkinter as tk
+
 from core.ui.ctk_compat import ctk
 from core.ui.audio_manager import reproducir_sonido_error
 from core.ui.zoom_resultados import crear_consola_resultados, escribir_consola
@@ -26,24 +28,50 @@ from core.ui.tema import (
 
 class VistaSistemasNumericos(ctk.CTkToplevel):
 
-    def __init__(self, master=None):
+    def __init__(self, master=None, recorrido=None):
         super().__init__(master)
         self.configure(fg_color=FONDO_CALCULADORA)
 
         self.master_dashboard = master
+        self._recorrido = recorrido
+        self.panel_recorrido = None
+        self._resaltados_recorrido = {}
         self.protocol("WM_DELETE_WINDOW", self.al_cerrar)
 
         self.title("Conversor de Sistemas Numéricos")
-        self.geometry("880x720")
+        self.geometry("1240x720" if recorrido is not None else "880x720")
         self.minsize(760, 620)
 
         self.nombres_sistemas = list(op_num.SISTEMAS.keys())  # Binario, Octal, Decimal, Hexadecimal
         self.calculadora_romana = op_num.CalculadoraRomana()
+        self._contenedor_principal = self
+        if recorrido is not None:
+            from core.ui.bienvenida import PanelRecorrido
+
+            self.panel_recorrido = PanelRecorrido(
+                self,
+                anterior=recorrido.anterior,
+                salir=recorrido.salir,
+                siguiente=recorrido.siguiente,
+            )
+            self.panel_recorrido.pack(
+                side="right", fill="y", padx=(0, 12), pady=(8, 12)
+            )
+            self._contenedor_principal = ctk.CTkFrame(
+                self, fg_color="transparent"
+            )
+            self._contenedor_principal.pack(
+                side="left", fill="both", expand=True
+            )
 
         self.crear_encabezado()
         self.crear_tabs()
         self.crear_consola()
-        instalar_navegacion(self, "numerica", al_cargar_ejemplo=self.cargar_ejemplo)
+        self._barra_navegacion = instalar_navegacion(
+            self, "numerica", al_cargar_ejemplo=self.cargar_ejemplo
+        )
+        if self._recorrido is not None:
+            self._activar_recorrido()
 
     def cargar_ejemplo(self):
         """Carga un ejemplo en la pestaña visible; no ejecuta la conversión."""
@@ -66,6 +94,8 @@ class VistaSistemasNumericos(ctk.CTkToplevel):
             self.al_cambiar_modo_romano("Arábigo → Romano")
         escribir_campo(campo, valor)
         self.mostrar_resultado(f"Ejemplo cargado: {valor}. Pulse el botón de conversión de esta pestaña.")
+        if self._recorrido is not None:
+            self._recorrido.ejemplo_cargado()
         return True
 
     def al_cerrar(self):
@@ -77,7 +107,9 @@ class VistaSistemasNumericos(ctk.CTkToplevel):
     # ENCABEZADO
     # ========================================================
     def crear_encabezado(self):
-        frame = ctk.CTkFrame(self, **estilo_panel_contenedor())
+        frame = ctk.CTkFrame(
+            self._contenedor_principal, **estilo_panel_contenedor()
+        )
         frame.pack(fill="x", padx=15, pady=(15, 8))
 
         ctk.CTkLabel(
@@ -98,7 +130,7 @@ class VistaSistemasNumericos(ctk.CTkToplevel):
     # ========================================================
     def crear_tabs(self):
         self.tabs = ctk.CTkTabview(
-            self,
+            self._contenedor_principal,
             height=360,
             fg_color="#111111",
             segmented_button_fg_color="#111111",
@@ -206,13 +238,16 @@ class VistaSistemasNumericos(ctk.CTkToplevel):
         self.selector_destino.set(destinos[0])
         self.selector_destino.pack(anchor="w", padx=20, pady=(0, 15))
 
-        ctk.CTkButton(
+        self.boton_decimal_convertir = ctk.CTkButton(
             contenedor,
             text="Convertir y mostrar procedimiento",
             **estilo_boton_principal(),
             command=self.ejecutar_decimal_a_base,
             height=38,
-        ).pack(anchor="w", padx=20, pady=(0, 10))
+        )
+        self.boton_decimal_convertir.pack(
+            anchor="w", padx=20, pady=(0, 10)
+        )
 
     # --------------------------------------------------------
     # MÓDULO 2: Binario / Octal / Decimal / Hexadecimal -> Decimal
@@ -268,7 +303,9 @@ class VistaSistemasNumericos(ctk.CTkToplevel):
     # CONSOLA DE PROCEDIMIENTO (SOLO LECTURA)
     # ========================================================
     def crear_consola(self):
-        frame = ctk.CTkFrame(self, **estilo_panel_contenedor())
+        frame = ctk.CTkFrame(
+            self._contenedor_principal, **estilo_panel_contenedor()
+        )
         frame.pack(fill="both", expand=True, padx=15, pady=(0, 15))
 
         ctk.CTkLabel(
@@ -276,9 +313,164 @@ class VistaSistemasNumericos(ctk.CTkToplevel):
         ).pack(anchor="w", padx=10, pady=(10, 0))
 
         contenedor_resultado, self.texto_resultado, self.zoom_resultado = (
-            crear_consola_resultados(frame, tamano=14, wrap="word", height=130)
+            crear_consola_resultados(
+                frame,
+                tamano=14,
+                wrap="word",
+                height=130,
+                al_copiar=(
+                    self._recorrido.copia_completada
+                    if self._recorrido is not None
+                    else None
+                ),
+            )
         )
         contenedor_resultado.pack(fill="both", expand=True, padx=10, pady=10)
+        self.contenedor_resultado = contenedor_resultado
+        self.controles_zoom = contenedor_resultado.controles_zoom
+        if self._recorrido is not None:
+            self.zoom_resultado.agregar_observador(
+                self._recorrido.zoom_cambiado
+            )
+
+    def _activar_recorrido(self):
+        self.tabs.set("Decimal → Otra base")
+        self._barra_navegacion.boton_ayuda.configure(state="disabled")
+        self._barra_navegacion.boton_volver.configure(state="disabled")
+        self._barra_navegacion.boton_cargar_ejemplo.configure(state="disabled")
+        self.tabs._segmented_button.configure(state="disabled")
+        self.selector_destino.configure(state="disabled")
+        self.zoom_resultado.agregar_observador(
+            self._actualizar_zoom_recorrido
+        )
+        self._recorrido.vista_abierta(self)
+
+    def aplicar_paso_recorrido(self, estado, contenido):
+        if self.panel_recorrido is None:
+            return
+        self.panel_recorrido.mostrar(
+            contenido["paso"],
+            contenido["total"],
+            contenido["titulo"],
+            contenido["descripcion"],
+            anterior_habilitado=contenido["anterior"],
+            siguiente_habilitado=contenido["siguiente"],
+        )
+        self._limpiar_resaltados_recorrido()
+        widgets = {
+            "ejemplo": self._barra_navegacion.boton_cargar_ejemplo,
+            "campos": self.entry_decimal,
+            "calcular": self.boton_decimal_convertir,
+            "resultado": self.contenedor_resultado,
+            "copiar": self.contenedor_resultado.barra.boton_copiar,
+            "zoom": self.controles_zoom.boton_mas,
+        }
+        widget = widgets.get(estado)
+        if widget is not None:
+            self._resaltar_recorrido(widget, estado, True)
+
+        self._barra_navegacion.boton_cargar_ejemplo.configure(
+            state=(
+                "normal"
+                if estado in {"ejemplo", "campos", "calcular"}
+                else "disabled"
+            )
+        )
+        self.boton_decimal_convertir.configure(
+            state="normal" if estado == "calcular" else "disabled"
+        )
+        self.entry_decimal.configure(
+            state=(
+                "disabled"
+                if estado in {"resultado", "copiar", "zoom"}
+                else "normal"
+            )
+        )
+        self._actualizar_zoom_recorrido(self.zoom_resultado.nivel)
+
+    def _actualizar_zoom_recorrido(self, nivel):
+        habilitado = (
+            self._recorrido is not None
+            and self._recorrido.estado == "zoom"
+        )
+        self.controles_zoom.boton_mas.configure(
+            state="normal" if habilitado and nivel < 200 else "disabled"
+        )
+        self.controles_zoom.boton_menos.configure(
+            state="normal" if habilitado and nivel > 50 else "disabled"
+        )
+        self.controles_zoom.boton_nivel.configure(
+            state="normal" if habilitado else "disabled"
+        )
+
+    def _resaltar_recorrido(self, widget, clave, activo):
+        if activo:
+            try:
+                self._resaltados_recorrido[clave] = (
+                    widget.cget("border_color"),
+                    widget.cget("border_width"),
+                )
+                widget.configure(border_color="#fe0000", border_width=2)
+            except (AttributeError, tk.TclError):
+                return
+        else:
+            valores = self._resaltados_recorrido.pop(clave, None)
+            if valores is not None:
+                widget.configure(
+                    border_color=valores[0], border_width=valores[1]
+                )
+
+    def _limpiar_resaltados_recorrido(self):
+        widgets = {
+            "ejemplo": self._barra_navegacion.boton_cargar_ejemplo,
+            "campos": self.entry_decimal,
+            "calcular": self.boton_decimal_convertir,
+            "resultado": self.contenedor_resultado,
+            "copiar": self.contenedor_resultado.barra.boton_copiar,
+            "zoom": self.controles_zoom.boton_mas,
+        }
+        for clave, widget in widgets.items():
+            self._resaltar_recorrido(widget, clave, False)
+
+    def desactivar_recorrido(self):
+        if self._recorrido is None:
+            return
+        self._recorrido = None
+        self._limpiar_resaltados_recorrido()
+        self.panel_recorrido.destroy()
+        self.panel_recorrido = None
+        self._barra_navegacion.boton_ayuda.configure(state="normal")
+        self._barra_navegacion.boton_volver.configure(state="normal")
+        self._barra_navegacion.boton_cargar_ejemplo.configure(state="normal")
+        self.tabs._segmented_button.configure(state="normal")
+        self.selector_destino.configure(state="normal")
+        self.boton_decimal_convertir.configure(state="normal")
+        self.entry_decimal.configure(state="normal")
+        self._actualizar_zoom_recorrido(self.zoom_resultado.nivel)
+
+    def terminar_recorrido(self, usar, otro, menu):
+        if self._recorrido is None:
+            return
+        self._recorrido = None
+        self._limpiar_resaltados_recorrido()
+        self._barra_navegacion.boton_ayuda.configure(state="normal")
+        self._barra_navegacion.boton_volver.configure(state="normal")
+        self._barra_navegacion.boton_cargar_ejemplo.configure(state="normal")
+        self.tabs._segmented_button.configure(state="normal")
+        self.selector_destino.configure(state="normal")
+        self.boton_decimal_convertir.configure(state="normal")
+        self.entry_decimal.configure(state="normal")
+        self._actualizar_zoom_recorrido(self.zoom_resultado.nivel)
+        self.panel_recorrido.mostrar_fin(usar=usar, otro=otro, menu=menu)
+
+    def cerrar_panel_fin_recorrido(self):
+        if self.panel_recorrido is not None:
+            self.panel_recorrido.destroy()
+            self.panel_recorrido = None
+
+    def mostrar_fin_recorrido(self):
+        if self.panel_recorrido is not None:
+            self.panel_recorrido.mostrar_fin()
 
     def mostrar_resultado(self, texto):
         reproducir_sonido_error(self, texto)
@@ -300,10 +492,13 @@ class VistaSistemasNumericos(ctk.CTkToplevel):
         resultado, procedimiento = op_num.convertir_decimal_a_base(
             numero, base_destino, nombre_destino
         )
-        self.mostrar_resultado(
+        reporte = (
             f"=== RESULTADO ===\n{resultado}\n\n"
             f"=== PROCEDIMIENTO (divisiones/multiplicaciones sucesivas) ===\n{procedimiento}"
         )
+        self.mostrar_resultado(reporte)
+        if self._recorrido is not None:
+            self._recorrido.calculo_completado(reporte)
 
     def ejecutar_base_a_decimal(self):
         nombre_origen = self.selector_origen.get()

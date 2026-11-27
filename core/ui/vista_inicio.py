@@ -164,7 +164,12 @@ class VistaInicio:
 
     def _al_destruir_frame(self, event):
         if event.widget is self.frame:
-            for atributo in ("_wipe_job", "_resize_job"):
+            for atributo in (
+                "_wipe_job",
+                "_resize_job",
+                "_reorganizar_idle_job",
+                "_salida_opcion_job",
+            ):
                 trabajo = getattr(self, atributo, None)
                 if trabajo is not None:
                     try:
@@ -383,7 +388,9 @@ class VistaInicio:
         self.contenido.bind("<KeyPress>", self._al_presionar_tecla)
         self.contenido.focus_set()
         self.frame.bind("<Destroy>", self._al_destruir_frame, add="+")
-        self.root.after_idle(self._reorganizar_desde_canvas)
+        self._reorganizar_idle_job = self.root.after_idle(
+            self._reorganizar_desde_canvas
+        )
 
     @staticmethod
     def _escalar_fondo_cover(imagen, ancho, alto):
@@ -800,7 +807,13 @@ class VistaInicio:
     def _al_salir_opcion(self, event, indice):
         if self._wipe_activo:
             return
-        self.root.after_idle(
+        trabajo = getattr(self, "_salida_opcion_job", None)
+        if trabajo is not None:
+            try:
+                self.root.after_cancel(trabajo)
+            except tk.TclError:
+                pass
+        self._salida_opcion_job = self.root.after_idle(
             lambda: self._confirmar_salida_opcion(indice, event.x, event.y)
         )
 

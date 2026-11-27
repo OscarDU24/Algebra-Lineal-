@@ -195,6 +195,7 @@ def instalar_navegacion(
         barra.pack(before=hijos[0], **opciones_pack)
     else:
         barra.pack(**opciones_pack)
+    barra.boton_cargar_ejemplo = None
 
     estilo = dict(estilo_boton_secundario(), height=30)
     boton_volver = ctk.CTkButton(barra, text=texto_volver, command=volver, **estilo)
@@ -240,7 +241,7 @@ def instalar_navegacion(
             values=list(opciones_ejemplo),
             variable=ctk.StringVar(value="Cargar ejemplo..."),
             command=seleccionar_ejemplo,
-            width=220,
+            width=270,
             height=30,
             font=("Arial", 11, "bold"),
             **estilo_selector,
@@ -248,14 +249,16 @@ def instalar_navegacion(
         selector_ejemplo.pack(side="right", padx=(0, 8))
         ventana._selector_ejemplo = selector_ejemplo
         barra.selector_ejemplo = selector_ejemplo
-    elif al_cargar_ejemplo is not None:
+    if al_cargar_ejemplo is not None:
         def cargar_ejemplo():
             if al_cargar_ejemplo() is not False:
                 guardia.marcar_modificada()
 
-        ctk.CTkButton(
+        boton_cargar = ctk.CTkButton(
             barra, text="Cargar ejemplo", command=cargar_ejemplo, **estilo
-        ).pack(side="right", padx=(0, 8))
+        )
+        boton_cargar.pack(side="right", padx=(0, 8))
+        barra.boton_cargar_ejemplo = boton_cargar
     ventana._barra_navegacion = barra
     # Se ajusta cuando la ventana ya es visible: antes de mostrarse, Tk informa
     # el tamaño del contenido y no la geometría pedida por la vista.

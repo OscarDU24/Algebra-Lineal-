@@ -13,6 +13,7 @@ from core.ui.navegacion import (
     marcar_error_campo,
     rellenar,
 )
+
 from core.vectores import conversionesVectores as conv
 from core.vectores import eliminacionVectores as ev
 from core.ui.tema import (
@@ -29,6 +30,49 @@ from core.ui.tema import (
 
 
 class VistaVector(ctk.CTkToplevel):
+
+    EJEMPLOS = {
+        "Ej. 60 · tres vectores en R³": {
+            "vectores": (("1", "2", "0"), ("0", "1", "3"), ("2", "5", "3")),
+            "descripcion": "Tres vectores en R³.",
+        },
+        "Ej. 61 · cuatro vectores en R³": {
+            "vectores": (
+                ("1", "0", "2"),
+                ("0", "1", "-1"),
+                ("2", "1", "3"),
+                ("1", "-1", "0"),
+            ),
+            "descripcion": "Cuatro vectores en R³.",
+        },
+        "Ej. 62 · tres vectores en R⁴": {
+            "vectores": (
+                ("1", "0", "2", "-1"),
+                ("0", "1", "1", "2"),
+                ("2", "1", "5", "0"),
+            ),
+            "descripcion": "Tres vectores en R⁴.",
+        },
+        "Ej. 63 · cuatro vectores en R⁴": {
+            "vectores": (
+                ("1", "2", "0", "1"),
+                ("0", "1", "1", "-1"),
+                ("2", "0", "1", "3"),
+                ("1", "3", "1", "0"),
+            ),
+            "descripcion": "Cuatro vectores en R⁴.",
+        },
+        "Ej. 64 · cinco vectores en R⁴": {
+            "vectores": (
+                ("1", "0", "1", "2"),
+                ("0", "1", "-1", "1"),
+                ("2", "1", "0", "3"),
+                ("1", "-1", "2", "0"),
+                ("3", "0", "1", "4"),
+            ),
+            "descripcion": "Cinco vectores en R⁴.",
+        },
+    }
 
     def __init__(self, master):
         super().__init__(master)
@@ -50,7 +94,39 @@ class VistaVector(ctk.CTkToplevel):
         self.crear_frame_inferior()
 
         self.cambiar_operacion()
-        instalar_navegacion(self, "vector")
+        instalar_navegacion(
+            self,
+            "vector",
+            opciones_ejemplo=self.EJEMPLOS,
+            al_seleccionar_ejemplo=self.seleccionar_ejemplo,
+        )
+
+    def seleccionar_ejemplo(self, nombre):
+        ejemplo = self.EJEMPLOS[nombre]
+        vectores = ejemplo["vectores"]
+        dimension = len(vectores[0])
+        actuales = [
+            entrada.get()
+            for vector in self.vector_entries
+            for entrada in vector
+        ]
+        nuevos = [valor for vector in vectores for valor in vector]
+        if not confirmar_reemplazo(self, actuales, nuevos):
+            return False
+
+        escribir_campo(self.entry_dimension, str(dimension))
+        escribir_campo(self.entry_dimension_secundaria, str(len(vectores)))
+        self.opcion_operacion.set("Independencia lineal")
+        self.cambiar_operacion("Independencia lineal")
+        for entradas, valores in zip(self.vector_entries, vectores):
+            for entrada, valor in zip(entradas, valores):
+                escribir_campo(entrada, valor)
+        self.actualizar_previsualizacion()
+        self._escribir_en_visor(
+            f"{nombre} cargado: {ejemplo['descripcion']} "
+            "Pulse «Calcular» para clasificar el conjunto."
+        )
+        return True
 
     def al_cerrar(self):
         self.master_dashboard.deiconify()
@@ -211,6 +287,7 @@ class VistaVector(ctk.CTkToplevel):
                 "Proyección de u sobre v",
                 "Distancia entre u y v",
                 "Combinación lineal",
+                "Independencia lineal",
                 "Vectores a matriz",
                 "Descomponer matriz en vectores",
                 "Matriz a ecuación vectorial",
@@ -299,6 +376,7 @@ class VistaVector(ctk.CTkToplevel):
 
         operaciones_con_segunda_dimension = {
             "Combinación lineal",
+            "Independencia lineal",
             "Vectores a matriz",
             "Descomponer matriz en vectores",
             "Matriz a ecuación vectorial",
@@ -318,6 +396,8 @@ class VistaVector(ctk.CTkToplevel):
             if operacion == "Combinación lineal":
                 self.crear_vectores_combinacion(segunda_dimension, primera_dimension)
                 self.crear_vector_b(primera_dimension)
+            elif operacion == "Independencia lineal":
+                self.crear_vectores_combinacion(segunda_dimension, primera_dimension)
             elif operacion == "Vectores a matriz":
                 self.crear_vectores_combinacion(segunda_dimension, primera_dimension)
             elif operacion in {"Descomponer matriz en vectores", "Matriz a ecuación vectorial"}:
@@ -370,6 +450,7 @@ class VistaVector(ctk.CTkToplevel):
         operacion = operacion or self.opcion_operacion.get()
         operaciones_con_segunda_dimension = {
             "Combinación lineal",
+            "Independencia lineal",
             "Vectores a matriz",
             "Descomponer matriz en vectores",
             "Matriz a ecuación vectorial",
@@ -377,6 +458,7 @@ class VistaVector(ctk.CTkToplevel):
         }
         etiquetas = {
             "Combinación lineal": "Cantidad de vectores:",
+            "Independencia lineal": "Cantidad de vectores:",
             "Vectores a matriz": "Cantidad de vectores:",
             "Descomponer matriz en vectores": "Columnas:",
             "Matriz a ecuación vectorial": "Columnas:",
@@ -414,6 +496,7 @@ class VistaVector(ctk.CTkToplevel):
         operacion = self.opcion_operacion.get()
         requiere_segunda_dimension = operacion in {
             "Combinación lineal",
+            "Independencia lineal",
             "Vectores a matriz",
             "Descomponer matriz en vectores",
             "Matriz a ecuación vectorial",
@@ -869,6 +952,9 @@ class VistaVector(ctk.CTkToplevel):
         try:
 
             operacion = self.opcion_operacion.get()
+            if operacion == "Independencia lineal":
+                self.calcular_independencia_lineal()
+                return
 
             operaciones_especiales = {
                 "Combinación lineal": self.calcular_combinacion_lineal,
@@ -1150,6 +1236,114 @@ class VistaVector(ctk.CTkToplevel):
             self._escribir_en_visor(
                 f"ERROR DE ENTRADA:\n{str(e)}"
             )
+
+    def calcular_independencia_lineal(self):
+        vectores = [
+            self.obtener_vector_entradas(entradas, nombre)
+            for entradas, nombre in zip(self.vector_entries, self.vector_names)
+        ]
+        resultado = ev.clasificar_independencia(vectores)
+        matriz_columnas = [
+            [vector[fila] for vector in vectores]
+            for fila in range(len(vectores[0]))
+        ]
+        salida = [
+            "INDEPENDENCIA LINEAL",
+            "",
+            "Sistema homogéneo:",
+            "α₁v₁ + α₂v₂ + ··· + αₙvₙ = 0",
+            "",
+            "Matriz asociada (vectores como columnas):",
+            self.matriz_a_string(matriz_columnas),
+            "",
+            f"Rango: {resultado['rango']}",
+            "",
+            "Procedimiento de Gauss-Jordan:",
+        ]
+        for descripcion, matriz in resultado["pasos"]:
+            salida.extend([
+                f"{descripcion}:",
+                self.matriz_a_string(matriz),
+            ])
+        if resultado["independientes"]:
+            salida.append(
+                "Conclusión: el conjunto es linealmente independiente."
+            )
+            salida.append(
+                "Solución algebraica: α₁ = α₂ = ··· = αₙ = 0 "
+                "(solo existe la solución trivial)."
+            )
+            salida.append(
+                "Verificación: la forma reducida tiene pivote en cada variable."
+            )
+        else:
+            salida.extend(
+                [
+                    "Conclusión: el conjunto es linealmente dependiente.",
+                    "Solución algebraica paramétrica:",
+                ]
+            )
+            parametros = resultado["parametrizacion"]["variables_libres"]
+            for indice, componente in enumerate(
+                resultado["parametrizacion"]["componentes"]
+            ):
+                expresion = self._formatear_expresion_parametrica(
+                    componente["constante"],
+                    componente["coeficientes"],
+                    parametros,
+                )
+                salida.append(f"α{indice + 1} = {expresion}")
+            salida.append("")
+            salida.append("Relaciones de dependencia:")
+            for indice, relacion in enumerate(resultado["relaciones"], start=1):
+                terminos = [
+                    f"({self.formatear_numero(coeficiente)})·v{indice_vector + 1}"
+                    for indice_vector, coeficiente in enumerate(relacion)
+                    if abs(coeficiente) > 1e-9
+                ]
+                salida.append(f"Relación {indice}: {' + '.join(terminos)} = 0")
+                residuo = resultado["verificaciones"][indice - 1]
+                salida.append(
+                    "Verificación por componentes: "
+                    + self.vector_a_string(residuo, "Σ cᵢvᵢ")
+                    + (
+                        " ✓"
+                        if all(abs(componente) <= 1e-9 for componente in residuo)
+                        else " ERROR"
+                    )
+                )
+        salida.extend(
+            [
+                "",
+                "Forma reducida:",
+                self.matriz_a_string(resultado["rref"]),
+            ]
+        )
+        self._escribir_en_visor("\n".join(salida))
+
+    def _formatear_expresion_parametrica(
+        self, constante, coeficientes, parametros
+    ):
+        terminos = []
+        if constante != 0:
+            terminos.append(self.formatear_numero(constante))
+        for parametro in parametros:
+            coeficiente = coeficientes[parametro]
+            if coeficiente == 0:
+                continue
+            magnitud = abs(coeficiente)
+            factor = (
+                ""
+                if magnitud == 1
+                else f"{self.formatear_numero(magnitud)}·"
+            )
+            termino = f"{factor}t{parametro + 1}"
+            if not terminos:
+                terminos.append(termino if coeficiente > 0 else f"-{termino}")
+            else:
+                signo = "+" if coeficiente > 0 else "-"
+                terminos.append(f"{signo} {termino}")
+        return " ".join(terminos) if terminos else "0"
 
     # ============================================================
     # ESCRIBIR EN EL VISOR

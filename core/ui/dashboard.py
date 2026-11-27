@@ -5,6 +5,8 @@ from pathlib import Path
 from PIL import Image, ImageTk
 
 from core.ui import preferencias
+from core.ui import preparacion
+from core.ui.controlador_recorrido import ControladorRecorrido
 
 class Dashboard:
     def __init__(self, root, audio_manager=None, al_volver_inicio=None):
@@ -19,15 +21,9 @@ class Dashboard:
         self.tarjetas = []
         self._tarjeta_resaltada = None
         self._bienvenida_dashboard = None
-        self._recorrido_activo = False
-        self._recorrido_estado = None
-        self._recorrido_ventana = None
         self._recorrido_panel = None
-        self._recorrido_copiado = False
-        self._recorrido_calculado = False
-        self._recorrido_zoom = False
-        self._recorrido_resultado = None
-        self._recorrido_volviendo_anterior = False
+        self._ficha_retorno = None
+        self.controlador_recorrido = ControladorRecorrido(self)
         self._resize_job = None
         self.ultimo_modulo = preferencias.cargar()["ultimo_modulo_utilizado"]
         self.registrar_fuentes()
@@ -98,7 +94,9 @@ class Dashboard:
             activebackground="#8f0000",
             activeforeground="#ffffff"
         )
-        self.menu_ayuda.add_command(label="Guía de bienvenida", command=self.abrir_guia)
+        self.menu_ayuda.add_command(
+            label="Aprende a usar HeyAlgb", command=self.abrir_guia
+        )
         self.menu_ayuda.add_command(
             label="Cómo usar HeyAlgb y atajos de teclado", command=self.abrir_ayuda_general
         )
@@ -226,6 +224,34 @@ class Dashboard:
         )
         self._reorganizar_elementos(980, 780)
 
+    @property
+    def _recorrido_activo(self):
+        return self.controlador_recorrido.activo
+
+    @property
+    def _recorrido_estado(self):
+        return self.controlador_recorrido.estado
+
+    @property
+    def _recorrido_ventana(self):
+        return self.controlador_recorrido.ventana
+
+    @property
+    def _recorrido_volviendo_anterior(self):
+        return self.controlador_recorrido.volviendo_anterior
+
+    @property
+    def _recorrido_copiado(self):
+        return self.controlador_recorrido.copiado
+
+    @property
+    def _recorrido_calculado(self):
+        return self.controlador_recorrido.calculado
+
+    @property
+    def _recorrido_zoom(self):
+        return self.controlador_recorrido.zoom
+
     def crear_tarjeta(self, fila, columna, texto, comando, nombre_icono):
         """
         Crea una tarjeta con el icono de la calculadora y su etiqueta.
@@ -349,9 +375,15 @@ class Dashboard:
         })
 
     def _activar_modulo(self, comando, nombre=None):
-        if self._recorrido_activo and nombre != "Métodos Numéricos":
+        if (
+            self._recorrido_activo
+            and nombre != self.controlador_recorrido.definicion.tarjeta
+        ):
             self.lbl_estado.config(
-                text="El recorrido activo usa únicamente Métodos Numéricos."
+                text=(
+                    "El recorrido activo usa únicamente "
+                    f"{self.controlador_recorrido.definicion.tarjeta}."
+                )
             )
             return
         comando()
@@ -369,44 +401,77 @@ class Dashboard:
     def abrir_guia(self):
         if self._recorrido_activo or self.ventana_activa is not None:
             return
+        guia = getattr(self.root, "_guia_bienvenida", None)
+        if guia is not None and guia.winfo_exists():
+            guia.tkraise()
+            self._bienvenida_dashboard = guia
+            return
         from core.ui.bienvenida import abrir_bienvenida
 
         self.contenido.pack_forget()
         self.root.config(menu="")
         self._bienvenida_dashboard = abrir_bienvenida(
             self.root,
-            al_comenzar=lambda: self._cerrar_bienvenida_dashboard(True),
-            al_omitir=lambda: self._cerrar_bienvenida_dashboard(False),
+            al_comenzar=self._comenzar_tutorial_desde_centro,
+            al_omitir=self._cerrar_bienvenida_dashboard,
+            al_abrir_modulo=self._abrir_modulo_desde_centro,
         )
 
-    def _cerrar_bienvenida_dashboard(self, comenzar_recorrido):
+    def _cerrar_bienvenida_dashboard(self):
         self._bienvenida_dashboard = None
         self.root.config(menu=self.menu_bar)
         self.contenido.pack(expand=True, fill="both")
-        if comenzar_recorrido:
-            self.iniciar_recorrido()
 
-    def iniciar_recorrido(self):
-        if self._recorrido_activo or self.ventana_activa is not None:
-            return False
-        from core.ui.bienvenida import PanelRecorrido
+    def _comenzar_tutorial_desde_centro(self, modulo, operacion):
+        if modulo == "matriz" and operacion == "Resolver sistema (Método Escalonado)":
+            from core.ui.recorrido_matrices import RecorridoMatrices
 
-        self._recorrido_activo = True
-        self._recorrido_copiado = False
-        self._recorrido_calculado = False
-        self._recorrido_zoom = False
-        self._recorrido_resultado = None
-        self.root.config(menu="")
-        self._recorrido_panel = PanelRecorrido(
-            self.root,
-            anterior=self.recorrido_anterior,
-            salir=self.salir_recorrido,
-            siguiente=self.recorrido_siguiente,
+            definicion = RecorridoMatrices()
+        elif modulo == "numerica" and operacion == "Decimal → Binario":
+            from core.ui.recorrido_numerica import RecorridoSistemasNumericos
+
+            definicion = RecorridoSistemasNumericos()
+        elif modulo == "metodos" and operacion == "Método de Bisección":
+            from core.ui.recorrido_biseccion import RecorridoBiseccion
+
+            definicion = RecorridoBiseccion()
+        else:
+            raise ValueError(
+                "No hay un recorrido guiado disponible para esa operación."
+            )
+        self._ficha_retorno = (
+            modulo if preparacion.requiere_preparacion() else None
         )
-        self._mostrar_layout_recorrido()
-        self._resaltar_tarjeta("Métodos Numéricos")
-        self._mostrar_paso_recorrido("tarjeta")
-        return True
+        self._cerrar_bienvenida_dashboard()
+        self.iniciar_recorrido(definicion)
+
+    def _abrir_modulo_desde_centro(self, modulo):
+        acciones = {
+            "matriz": self.abrir_matrices,
+            "vector": self.abrir_vectores,
+            "matricial": self.abrir_ec_matriciales,
+            "sistemas": self.abrir_sistemas,
+            "limites": self.abrir_limites,
+            "numerica": self.abrir_sistemas_numericos,
+            "determinantes": self.abrir_determinantes,
+            "metodos": self.abrir_metodos_numericos,
+        }
+        try:
+            accion = acciones[modulo]
+        except KeyError as error:
+            raise ValueError(f"Módulo de aprendizaje no reconocido: {modulo}") from error
+        self._ficha_retorno = modulo
+        self._cerrar_bienvenida_dashboard()
+        accion()
+        if self.ventana_activa is None:
+            self._ficha_retorno = None
+
+    def iniciar_recorrido(self, definicion=None):
+        if definicion is None:
+            from core.ui.recorrido_biseccion import RecorridoBiseccion
+
+            definicion = RecorridoBiseccion()
+        return self.controlador_recorrido.iniciar(definicion)
 
     def _mostrar_layout_recorrido(self):
         self.contenido.pack_forget()
@@ -416,16 +481,14 @@ class Dashboard:
             )
         self.contenido.pack(side="left", expand=True, fill="both")
 
-    def _mostrar_layout_normal(self, mostrar_fin=False):
+    def _mostrar_layout_normal(self):
+        try:
+            if not self.contenido.winfo_exists():
+                return
+        except tk.TclError:
+            return
         self.contenido.pack_forget()
         if self._recorrido_panel is not None:
-            if mostrar_fin:
-                self._recorrido_panel.pack(
-                    side="right", fill="y", padx=(0, 12), pady=12
-                )
-                self.contenido.pack(side="left", expand=True, fill="both")
-                self._recorrido_panel.mostrar_fin()
-                return
             self._recorrido_panel.destroy()
             self._recorrido_panel = None
         self.contenido.pack(expand=True, fill="both")
@@ -433,6 +496,11 @@ class Dashboard:
     def _resaltar_tarjeta(self, nombre):
         self._tarjeta_resaltada = None
         for tarjeta in self.tarjetas:
+            try:
+                if not tarjeta["frame"].winfo_exists():
+                    continue
+            except tk.TclError:
+                continue
             coincide = tarjeta["text"] == nombre
             if coincide:
                 self._tarjeta_resaltada = tarjeta["frame"]
@@ -441,119 +509,14 @@ class Dashboard:
                 highlightthickness=4 if coincide else 1,
             )
 
-    def _contenido_paso_recorrido(self, estado):
-        pasos = {
-            "tarjeta": (
-                1,
-                "Métodos Numéricos",
-                "La tarjeta resaltada abre la herramienta real que usaremos. "
-                "Haz clic en «Métodos Numéricos» para continuar.",
-                False,
-                False,
-            ),
-            "ejemplo": (
-                2,
-                "Cargar Ej. 1",
-                "En la barra superior, abre «Cargar ejemplo...» y elige «Ej. 1». "
-                "Se llenarán f(x), a, b y la tolerancia; todavía no se calcula.",
-                True,
-                False,
-            ),
-            "campos": (
-                3,
-                "Revisar datos iniciales",
-                "Los campos reales muestran f(x) = x**3 - 4*x - 9, a = 2, b = 3 "
-                "y tolerancia = 1e-6. f(x) admite la sintaxis de la calculadora; "
-                "a y b son los extremos del intervalo.",
-                True,
-                True,
-            ),
-            "calcular": (
-                4,
-                "Ejecutar Biseccionar",
-                (
-                    "Pulsa el botón real «Biseccionar». Se ejecutará el solver "
-                    "existente y se mostrará la tabla. Si los datos son inválidos, "
-                    "corrígelos: el recorrido no avanzará."
-                    if not self._recorrido_calculado
-                    else "El cálculo ya terminó correctamente. Pulsa «Siguiente» "
-                    "para revisar el resultado; no necesitas volver a calcular."
-                ),
-                True,
-                self._recorrido_calculado,
-            ),
-            "resultado": (
-                5,
-                "Leer el resultado",
-                self._resumen_resultado_recorrido(),
-                True,
-                True,
-            ),
-            "copiar": (
-                6,
-                "Copiar el informe",
-                "Pulsa «Copiar resultados» sobre la consola. La acción copiará "
-                "el procedimiento y la tabla al portapapeles.",
-                True,
-                self._recorrido_copiado,
-            ),
-            "zoom": (
-                7,
-                "Probar el zoom",
-                "Pulsa «+» en los controles «Zoom» de la consola para ampliar "
-                "el texto. El porcentaje cambia sin recalcular el resultado.",
-                True,
-                self._recorrido_zoom,
-            ),
-            "volver": (
-                8,
-                "Volver al menú",
-                "Pulsa el botón real «← Volver al menú» de la barra superior "
-                "para regresar al Dashboard y terminar el recorrido.",
-                True,
-                False,
-            ),
-        }
-        paso, titulo, descripcion, anterior, siguiente = pasos[estado]
-        return {
-            "paso": paso,
-            "total": 8,
-            "titulo": titulo,
-            "descripcion": descripcion,
-            "anterior": anterior,
-            "siguiente": siguiente,
-        }
-
-    def _resumen_resultado_recorrido(self):
-        resultado = self._recorrido_resultado
-        if not resultado:
-            return (
-                "El motor de Bisección mostrará la aproximación, el residuo, "
-                "el criterio de parada y la tabla de iteraciones."
-            )
-        residuo = abs(resultado["f_raiz"])
-        return (
-            f"El motor obtuvo x ≈ {resultado['raiz']:.12g} después de "
-            f"{resultado['iteraciones']} iteraciones, con |f(x)| = "
-            f"{residuo:.8e}. El criterio de parada fue "
-            f"«{resultado['criterio_paro']}». Revisa la tabla de iteraciones "
-            "en la consola real."
-        )
-
-    def _mostrar_paso_recorrido(self, estado):
-        if not self._recorrido_activo:
-            return
-        self._recorrido_estado = estado
-        contenido = self._contenido_paso_recorrido(estado)
+    def _mostrar_paso_recorrido(self, estado, contenido):
         if self._recorrido_ventana is not None:
             try:
                 if self._recorrido_ventana.winfo_exists():
-                    self._recorrido_ventana.aplicar_paso_recorrido(
-                        estado, contenido
-                    )
+                    self._recorrido_ventana.aplicar_paso_recorrido(estado, contenido)
                     return
             except tk.TclError:
-                self._recorrido_ventana = None
+                pass
         if self._recorrido_panel is not None:
             self._recorrido_panel.mostrar(
                 contenido["paso"],
@@ -562,146 +525,45 @@ class Dashboard:
                 contenido["descripcion"],
                 anterior_habilitado=contenido["anterior"],
                 siguiente_habilitado=contenido["siguiente"],
-                siguiente_texto=contenido.get("siguiente_texto", "Siguiente →"),
             )
 
     def vista_recorrido_abierta(self, ventana):
-        if not self._recorrido_activo:
-            return
-        self._recorrido_ventana = ventana
-        if self._recorrido_panel is not None:
-            self._recorrido_panel.pack_forget()
-        self._mostrar_paso_recorrido("ejemplo")
+        self.controlador_recorrido.vista_abierta(ventana)
 
     def ejemplo_cargado(self):
-        if self._recorrido_activo and self._recorrido_estado == "ejemplo":
-            self._mostrar_paso_recorrido("campos")
+        self.controlador_recorrido.ejemplo_cargado()
 
     def ejemplo_no_esperado(self):
-        if self._recorrido_activo:
-            self._mostrar_paso_recorrido("ejemplo")
-            panel = self._recorrido_ventana.panel_recorrido
-            panel.descripcion.configure(
-                text="Para este recorrido, elige «Ej. 1» en el selector superior."
-            )
+        self.controlador_recorrido.ejemplo_no_esperado()
 
     def calculo_no_esperado(self):
-        if self._recorrido_activo:
-            self._mostrar_paso_recorrido("calcular")
-            self._recorrido_ventana.panel_recorrido.descripcion.configure(
-                text=(
-                    "El cálculo terminó, pero los datos ya no corresponden al "
-                    "Ej. 1. Vuelve a cargar ese ejemplo antes de continuar."
-                )
-            )
+        self.controlador_recorrido.calculo_no_esperado()
 
     def calculo_completado(self, resultado):
-        if not self._recorrido_activo or self._recorrido_estado != "calcular":
-            return
-        self._recorrido_calculado = True
-        self._recorrido_resultado = resultado
-        self._mostrar_paso_recorrido("resultado")
+        self.controlador_recorrido.calculo_completado(resultado)
 
     def copia_completada(self):
-        if not self._recorrido_activo or self._recorrido_estado != "copiar":
-            return
-        self._recorrido_copiado = True
-        self._mostrar_paso_recorrido("zoom")
+        self.controlador_recorrido.copia_completada()
 
     def zoom_cambiado(self, nivel):
-        if (
-            not self._recorrido_activo
-            or self._recorrido_estado != "zoom"
-            or nivel == 100
-        ):
-            return
-        self._recorrido_zoom = True
-        self._mostrar_paso_recorrido("volver")
+        self.controlador_recorrido.zoom_cambiado(nivel)
 
     def recorrido_siguiente(self):
-        if not self._recorrido_activo:
-            return
-        siguiente = {
-            "campos": "calcular",
-            "calcular": "resultado",
-            "resultado": "copiar",
-            "copiar": "zoom",
-            "zoom": "volver",
-        }.get(self._recorrido_estado)
-        if siguiente is not None:
-            if siguiente == "resultado" and not self._recorrido_calculado:
-                return
-            if siguiente == "copiar" and not self._recorrido_calculado:
-                return
-            if siguiente == "zoom" and not self._recorrido_copiado:
-                return
-            if siguiente == "volver" and not self._recorrido_zoom:
-                return
-            self._mostrar_paso_recorrido(siguiente)
+        self.controlador_recorrido.siguiente()
 
     def recorrido_anterior(self):
-        if not self._recorrido_activo:
-            return
-        anterior = {
-            "campos": "ejemplo",
-            "calcular": "campos",
-            "resultado": "calcular",
-            "copiar": "resultado",
-            "zoom": "copiar",
-            "volver": "zoom",
-        }.get(self._recorrido_estado)
-        if self._recorrido_estado == "ejemplo":
-            ventana = self._recorrido_ventana
-            if ventana is None:
-                return
-            self._recorrido_volviendo_anterior = True
-            if not ventana.volver():
-                self._recorrido_volviendo_anterior = False
-                return
-            self._recorrido_volviendo_anterior = False
-            self._recorrido_ventana = None
-            self._mostrar_layout_recorrido()
-            self._mostrar_paso_recorrido("tarjeta")
-        elif anterior is not None:
-            self._mostrar_paso_recorrido(anterior)
+        self.controlador_recorrido.anterior()
 
     def _ventana_recorrido_cerrada(self):
-        self._recorrido_ventana = None
-        if self._recorrido_volviendo_anterior:
-            return
-        if self._recorrido_estado == "volver":
-            self._finalizar_recorrido()
-        else:
-            self.salir_recorrido()
+        ventana = self.controlador_recorrido.ventana
+        if ventana is not None:
+            self.controlador_recorrido.ventana_cerrada(ventana)
 
     def _finalizar_recorrido(self):
-        self._recorrido_activo = False
-        self._recorrido_estado = None
-        self._recorrido_ventana = None
-        self.root.config(menu=self.menu_bar)
-        self._resaltar_tarjeta(None)
-        self._mostrar_layout_normal(mostrar_fin=True)
+        self.controlador_recorrido.finalizar()
 
     def salir_recorrido(self):
-        if not self._recorrido_activo:
-            if self._recorrido_panel is not None and self._recorrido_estado is None:
-                self._mostrar_layout_normal()
-            return
-        ventana = self._recorrido_ventana
-        self._recorrido_activo = False
-        self._recorrido_estado = None
-        self._recorrido_ventana = None
-        self.root.config(menu=self.menu_bar)
-        self._resaltar_tarjeta(None)
-        if ventana is not None:
-            try:
-                if ventana.winfo_exists():
-                    ventana.desactivar_recorrido()
-                    self._mostrar_layout_normal()
-                    return
-            except tk.TclError:
-                pass
-        self._mostrar_layout_normal()
+        self.controlador_recorrido.salir()
 
     def abrir_ayuda_general(self):
         from core.ui.ayuda import mostrar_ayuda
@@ -828,6 +690,12 @@ class Dashboard:
         self.fuentes_registradas.clear()
 
     def cerrar_aplicacion(self):
+        if self._resize_job is not None:
+            try:
+                self.root.after_cancel(self._resize_job)
+            except tk.TclError:
+                pass
+            self._resize_job = None
         self.desregistrar_fuentes()
         if self.audio_manager is not None:
             self.audio_manager.cerrar()
@@ -870,9 +738,12 @@ class Dashboard:
             if self.audio_manager is not None:
                 self.audio_manager.iniciar_musica_lobby()
             if self._recorrido_activo:
-                self._recorrido_ventana = None
                 self._mostrar_layout_recorrido()
-                self._mostrar_paso_recorrido("tarjeta")
+                self.controlador_recorrido.mostrar(
+                    self.controlador_recorrido.definicion.estado_inicial
+                )
+            else:
+                self._restaurar_ficha_retorno()
             raise
 
         self.ventana_activa = ventana
@@ -892,10 +763,26 @@ class Dashboard:
                 return
             if self.audio_manager is not None:
                 self.audio_manager.iniciar_musica_lobby()
-            if self._recorrido_activo and self._recorrido_ventana is ventana:
-                self._ventana_recorrido_cerrada()
+            self.controlador_recorrido.ventana_cerrada(ventana)
+            if not self._recorrido_activo:
+                self._restaurar_ficha_retorno()
 
         ventana.bind("<Destroy>", limpiar_referencia, add="+")
+
+    def _restaurar_ficha_retorno(self):
+        modulo = self._ficha_retorno
+        if modulo is None:
+            return
+        self._ficha_retorno = None
+        self.abrir_guia()
+        if self._bienvenida_dashboard is not None:
+            self._bienvenida_dashboard._mostrar_modulo(modulo)
+
+    def volver_a_preparacion(self, modulo):
+        self._mostrar_layout_normal()
+        self.abrir_guia()
+        if self._bienvenida_dashboard is not None:
+            self._bienvenida_dashboard._mostrar_modulo(modulo)
 
     # ==========================================
     # FUNCIONES DE TRANSICIÓN (CONTROLADORES)
@@ -903,7 +790,19 @@ class Dashboard:
     def abrir_matrices(self):
         print("Abriendo módulo de Matrices...")
         from core.ui.vista_matriz import VistaMatriz
-        self._abrir_ventana(VistaMatriz, "Matrices individuales")
+        if (
+            self._recorrido_activo
+            and self.controlador_recorrido.definicion.tarjeta
+            == "Operaciones Básicas de Matrices"
+        ):
+            self._abrir_ventana(
+                lambda parent: VistaMatriz(
+                    parent, recorrido=self.controlador_recorrido
+                ),
+                "Matrices individuales",
+            )
+        else:
+            self._abrir_ventana(VistaMatriz, "Matrices individuales")
 
     def abrir_vectores(self):
         print("Abriendo módulo de Vectores...")
@@ -928,14 +827,28 @@ class Dashboard:
     def abrir_sistemas_numericos(self):
         print("Abriendo módulo de Sistemas Numéricos...")
         from core.ui.vista_numerica import VistaSistemasNumericos
-        self._abrir_ventana(VistaSistemasNumericos, "Sistemas Numéricos")
+        if (
+            self._recorrido_activo
+            and self.controlador_recorrido.definicion.tarjeta
+            == "Sistemas numéricos"
+        ):
+            self._abrir_ventana(
+                lambda parent: VistaSistemasNumericos(
+                    parent, recorrido=self.controlador_recorrido
+                ),
+                "Sistemas Numéricos",
+            )
+        else:
+            self._abrir_ventana(VistaSistemasNumericos, "Sistemas Numéricos")
 
     def abrir_metodos_numericos(self):
         print("Abriendo módulo de Métodos Numéricos...")
         from core.ui.vista_metodos_numericos import VistaMetodosNumericos
         if self._recorrido_activo:
             self._abrir_ventana(
-                lambda parent: VistaMetodosNumericos(parent, recorrido=self),
+                lambda parent: VistaMetodosNumericos(
+                    parent, recorrido=self.controlador_recorrido
+                ),
                 "Métodos Numéricos",
             )
         else:

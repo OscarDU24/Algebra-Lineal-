@@ -34,9 +34,12 @@ class VistaParticiones(ctk.CTkToplevel):
 
     OPERACIONES = (
         "Suma por bloques",
+        "Resta por bloques",
+        "Combinación lineal por bloques",
         "Multiplicación por bloques",
         "Inversa triangular superior",
     )
+    MAX_MATRICES = 10
 
     def __init__(self, master):
         super().__init__(master)
@@ -48,7 +51,10 @@ class VistaParticiones(ctk.CTkToplevel):
         self.geometry("1120x850")
         self.minsize(850, 650)
         self.protocol("WM_DELETE_WINDOW", self.al_cerrar)
-        self.entradas = {"A": [], "B": []}
+        self.nombres_matrices = tuple(
+            chr(ord("A") + indice) for indice in range(self.MAX_MATRICES)
+        )
+        self.entradas = {}
         self.crear_interfaz()
         self.generar_datos()
         instalar_navegacion(
@@ -88,37 +94,49 @@ class VistaParticiones(ctk.CTkToplevel):
         self.menu_operacion = ctk.CTkComboBox(
             opciones,
             values=list(self.OPERACIONES),
-            width=240,
+            width=220,
             command=self.cambiar_operacion,
             **estilo_menu_desplegable(),
         )
         self.menu_operacion.set(self.OPERACIONES[0])
         self.menu_operacion.grid(row=0, column=1, padx=5, pady=8, sticky="w")
+        self.etiqueta_cantidad = ctk.CTkLabel(
+            opciones, text="Cantidad (2–10):", text_color=TEXTO_CLARO
+        )
+        self.etiqueta_cantidad.grid(row=0, column=2, padx=(10, 4), pady=8)
+        self.entrada_cantidad = ctk.CTkEntry(opciones, width=55, justify="center")
+        self.entrada_cantidad.insert(0, "2")
+        self.entrada_cantidad.grid(row=0, column=3, padx=4, pady=8)
         ctk.CTkLabel(opciones, text="Formato:", text_color=TEXTO_CLARO).grid(
-            row=0, column=2, padx=(18, 4), pady=8
+            row=0, column=4, padx=(10, 4), pady=8
         )
         self.menu_formato = ctk.CTkComboBox(
             opciones,
             values=["Fracciones", "Decimales"],
-            width=140,
+            width=120,
             **estilo_menu_desplegable(),
         )
         self.menu_formato.set("Fracciones")
-        self.menu_formato.grid(row=0, column=3, padx=5, pady=8, sticky="w")
+        self.menu_formato.grid(row=0, column=5, padx=5, pady=8, sticky="w")
         ctk.CTkButton(
             opciones,
             text="Generar editores",
             **estilo_boton_secundario(),
             command=self.generar_datos,
-        ).grid(row=0, column=4, padx=12, pady=8)
+        ).grid(row=0, column=6, padx=8, pady=8)
 
-        self.configuracion = ctk.CTkFrame(self, fg_color="transparent")
+        self.configuracion = ctk.CTkScrollableFrame(
+            self,
+            label_text="Dimensiones, particiones y coeficientes",
+            height=145,
+            **estilo_panel_contenedor(),
+        )
         self.configuracion.pack(fill="x", padx=15, pady=4)
         self.configuracion.grid_columnconfigure(0, weight=1)
         self.configuracion.grid_columnconfigure(1, weight=1)
         self.controles = {}
-        self._crear_controles_matriz("A", 0)
-        self._crear_controles_matriz("B", 1)
+        for indice, nombre in enumerate(self.nombres_matrices):
+            self._crear_controles_matriz(nombre, indice)
 
         self.area_matrices = ctk.CTkScrollableFrame(
             self,
@@ -126,10 +144,13 @@ class VistaParticiones(ctk.CTkToplevel):
             **estilo_panel_contenedor(),
         )
         self.area_matrices.pack(fill="both", expand=True, padx=15, pady=6)
-        self.editor_a = ctk.CTkFrame(self.area_matrices, **estilo_panel_contenedor())
-        self.editor_b = ctk.CTkFrame(self.area_matrices, **estilo_panel_contenedor())
-        self.editor_a.pack(fill="x", padx=8, pady=8)
-        self.editor_b.pack(fill="x", padx=8, pady=8)
+        self.editores = {}
+        for nombre in self.nombres_matrices:
+            self.editores[nombre] = ctk.CTkFrame(
+                self.area_matrices, **estilo_panel_contenedor()
+            )
+        self.editor_a = self.editores["A"]
+        self.editor_b = self.editores["B"]
 
         acciones = ctk.CTkFrame(self, fg_color="transparent")
         acciones.pack(fill="x", padx=15, pady=4)
@@ -141,14 +162,20 @@ class VistaParticiones(ctk.CTkToplevel):
         ).pack(side="left")
 
         contenedor_resultado, self.texto_resultado, self.zoom_resultado = (
-            crear_consola_resultados(self, tamano=12, height=250)
+            crear_consola_resultados(self, tamano=12, height=190)
         )
         contenedor_resultado.pack(fill="both", padx=15, pady=(4, 14))
         self.cambiar_operacion(self.OPERACIONES[0])
 
-    def _crear_controles_matriz(self, nombre, columna):
+    def _crear_controles_matriz(self, nombre, indice):
         panel = ctk.CTkFrame(self.configuracion, **estilo_panel_contenedor())
-        panel.grid(row=0, column=columna, sticky="ew", padx=4, pady=4)
+        panel.grid(
+            row=indice // 2,
+            column=indice % 2,
+            sticky="ew",
+            padx=4,
+            pady=4,
+        )
         ctk.CTkLabel(
             panel, text=f"Configuración de matriz {nombre}", text_color=TEXTO_CLARO
         ).grid(row=0, column=0, columnspan=4, padx=6, pady=(6, 2), sticky="w")
@@ -171,14 +198,23 @@ class VistaParticiones(ctk.CTkToplevel):
             entrada.grid(row=fila, column=col + 1, padx=(2, 6), pady=4)
             controles[clave] = entrada
 
+        etiqueta_coeficiente = ctk.CTkLabel(
+            panel, text="Coeficiente:", text_color=TEXTO_CLARO
+        )
+        etiqueta_coeficiente.grid(row=4, column=0, padx=(6, 3), pady=(2, 6), sticky="w")
+        entrada_coeficiente = ctk.CTkEntry(panel, width=72, justify="center")
+        entrada_coeficiente.insert(0, "1")
+        entrada_coeficiente.grid(row=4, column=1, padx=2, pady=(2, 6), sticky="w")
         boton_cargar = ctk.CTkButton(
             panel,
             text=f"Cargar CSV en {nombre}",
             **estilo_boton_secundario(),
             command=lambda etiqueta=nombre: self.cargar_csv(etiqueta),
         )
-        boton_cargar.grid(row=3, column=0, columnspan=4, padx=6, pady=(4, 8))
+        boton_cargar.grid(row=4, column=2, columnspan=2, padx=6, pady=(2, 6))
         controles["panel"] = panel
+        controles["coeficiente"] = entrada_coeficiente
+        controles["etiqueta_coeficiente"] = etiqueta_coeficiente
         self.controles[nombre] = controles
 
     def _leer_configuracion(self, nombre):
@@ -196,34 +232,54 @@ class VistaParticiones(ctk.CTkToplevel):
             raise ValueError(f"Las dimensiones de {nombre} deben ser positivas.")
         return filas, columnas, corte_fila, corte_columna
 
-    def generar_datos(self):
+    def _cantidad_requerida(self, operacion=None):
+        operacion = operacion or self.menu_operacion.get()
+        if operacion == "Inversa triangular superior":
+            return 1
         try:
-            filas_a, columnas_a, corte_fila_a, corte_columna_a = (
-                self._leer_configuracion("A")
-            )
-            logica._validar_cortes(
-                filas_a, columnas_a, corte_fila_a, corte_columna_a
-            )
-            if self.menu_operacion.get() != "Inversa triangular superior":
-                filas_b, columnas_b, corte_fila_b, corte_columna_b = (
-                    self._leer_configuracion("B")
+            cantidad = int(self.entrada_cantidad.get().strip())
+        except ValueError as error:
+            raise ValueError("La cantidad de matrices debe ser un entero entre 2 y 10.") from error
+        if not 2 <= cantidad <= self.MAX_MATRICES:
+            raise ValueError("La cantidad de matrices debe estar entre 2 y 10.")
+        return cantidad
+
+    def generar_datos(self):
+        self.cambiar_operacion(self.menu_operacion.get())
+        try:
+            nombres = self.nombres_matrices[:self._cantidad_requerida()]
+            configuraciones = {}
+            for nombre in nombres:
+                filas, columnas, corte_fila, corte_columna = (
+                    self._leer_configuracion(nombre)
                 )
                 logica._validar_cortes(
-                    filas_b, columnas_b, corte_fila_b, corte_columna_b
+                    filas, columnas, corte_fila, corte_columna
                 )
+                configuraciones[nombre] = (filas, columnas)
         except ValueError as error:
             self.mostrar_resultado(f"ERROR: {error}")
             return
 
-        self._crear_editor("A", filas_a, columnas_a)
-        if self.menu_operacion.get() != "Inversa triangular superior":
-            self._crear_editor("B", filas_b, columnas_b)
+        nombres_activos = set(nombres)
+        for nombre, editor in self.editores.items():
+            if nombre in nombres_activos:
+                filas, columnas = configuraciones[nombre]
+                self._crear_editor(nombre, filas, columnas)
+                editor.pack(fill="x", padx=8, pady=8)
+            else:
+                editor.pack_forget()
         self.mostrar_resultado(
             "Introduzca las matrices y verifique los cortes de cada partición."
         )
 
     def _crear_editor(self, nombre, filas, columnas, valores=None):
-        panel = self.editor_a if nombre == "A" else self.editor_b
+        panel = self.editores[nombre]
+        entradas_anteriores = self.entradas.get(nombre, [])
+        if valores is None and len(entradas_anteriores) == filas and all(
+            len(fila) == columnas for fila in entradas_anteriores
+        ):
+            valores = [[entrada.get() for entrada in fila] for fila in entradas_anteriores]
         for widget in panel.winfo_children():
             widget.destroy()
         ctk.CTkLabel(
@@ -351,19 +407,30 @@ class VistaParticiones(ctk.CTkToplevel):
         try:
             operacion = self.menu_operacion.get()
             formato = self.menu_formato.get()
-            matriz_a = self._leer_matriz("A")
-            bloques_a = self._particionar("A", matriz_a)
-            salida = [self._mostrar_bloques("PARTICIÓN DE A", bloques_a, formato), ""]
+            cantidad = self._cantidad_requerida(operacion)
+            nombres = self.nombres_matrices[:cantidad]
+            matrices = {}
+            bloques = {}
+            salida = []
+            for nombre in nombres:
+                matrices[nombre] = self._leer_matriz(nombre)
+                bloques[nombre] = self._particionar(nombre, matrices[nombre])
+                salida.extend([
+                    self._mostrar_bloques(
+                        f"PARTICIÓN DE {nombre}", bloques[nombre], formato
+                    ),
+                    "",
+                ])
 
             if operacion == "Inversa triangular superior":
-                if any(valor != 0 for fila in bloques_a["A21"] for valor in fila):
+                if any(valor != 0 for fila in bloques["A"]["A21"] for valor in fila):
                     raise ValueError(
                         "La inversa por bloques requiere que A21 sea una matriz de ceros."
                     )
                 resultado = logica.inversa_triangular_bloques(
-                    bloques_a["A11"],
-                    bloques_a["A12"],
-                    bloques_a["A22"],
+                    bloques["A"]["A11"],
+                    bloques["A"]["A12"],
+                    bloques["A"]["A22"],
                     invertir_matriz_gauss_jordan,
                 )
                 salida.extend([
@@ -375,18 +442,39 @@ class VistaParticiones(ctk.CTkToplevel):
                     ),
                 ])
             else:
-                matriz_b = self._leer_matriz("B")
-                bloques_b = self._particionar("B", matriz_b)
-                salida.extend([
-                    self._mostrar_bloques("PARTICIÓN DE B", bloques_b, formato),
-                    "",
-                ])
                 if operacion == "Suma por bloques":
-                    resultado = logica.suma_bloques(bloques_a, bloques_b)
-                    nombre_resultado = "A + B"
+                    coeficientes = [1] * cantidad
+                    nombre_resultado = " + ".join(nombres)
+                    resultado = logica.combinacion_lineal_bloques(
+                        [bloques[nombre] for nombre in nombres], coeficientes
+                    )
+                elif operacion == "Resta por bloques":
+                    coeficientes = [1] + [-1] * (cantidad - 1)
+                    nombre_resultado = " - ".join(nombres)
+                    resultado = logica.combinacion_lineal_bloques(
+                        [bloques[nombre] for nombre in nombres], coeficientes
+                    )
+                elif operacion == "Combinación lineal por bloques":
+                    coeficientes = [
+                        self._convertir_numero(
+                            self.controles[nombre]["coeficiente"].get()
+                        )
+                        for nombre in nombres
+                    ]
+                    nombre_resultado = self._expresion_lineal(
+                        nombres, coeficientes
+                    )
+                    resultado = logica.combinacion_lineal_bloques(
+                        [bloques[nombre] for nombre in nombres], coeficientes
+                    )
                 else:
-                    resultado = logica.multiplicacion_bloques(bloques_a, bloques_b)
-                    nombre_resultado = "A × B"
+                    resultado = bloques[nombres[0]]
+                    nombre_resultado = nombres[0]
+                    for nombre in nombres[1:]:
+                        resultado = logica.multiplicacion_bloques(
+                            resultado, bloques[nombre]
+                        )
+                        nombre_resultado += f" × {nombre}"
                 salida.extend([
                     self._mostrar_bloques(f"BLOQUES DE {nombre_resultado}", resultado, formato),
                     "",
@@ -399,17 +487,53 @@ class VistaParticiones(ctk.CTkToplevel):
         except ValueError as error:
             self.mostrar_resultado(f"ERROR: {error}")
 
+    @staticmethod
+    def _expresion_lineal(nombres, coeficientes):
+        terminos = []
+        for nombre, coeficiente in zip(nombres, coeficientes):
+            if coeficiente == 0:
+                continue
+            magnitud = abs(coeficiente)
+            factor = "" if magnitud == 1 else f"{magnitud}·"
+            termino = f"{factor}{nombre}"
+            if not terminos:
+                terminos.append(termino if coeficiente > 0 else f"-{termino}")
+            else:
+                signo = "+" if coeficiente > 0 else "-"
+                terminos.append(f"{signo} {termino}")
+        return " ".join(terminos) if terminos else "0"
+
     def cambiar_operacion(self, operacion=None):
-        es_inversa = (operacion or self.menu_operacion.get()) == (
-            "Inversa triangular superior"
-        )
-        panel_b = self.controles["B"]["panel"]
+        operacion = operacion or self.menu_operacion.get()
+        es_inversa = operacion == "Inversa triangular superior"
         if es_inversa:
-            panel_b.grid_remove()
-            self.editor_b.pack_forget()
+            self.etiqueta_cantidad.grid_remove()
+            self.entrada_cantidad.grid_remove()
+            cantidad = 1
         else:
-            panel_b.grid()
-            self.editor_b.pack(fill="x", padx=8, pady=8)
+            self.etiqueta_cantidad.grid()
+            self.entrada_cantidad.grid()
+            try:
+                cantidad = self._cantidad_requerida(operacion)
+            except ValueError:
+                cantidad = 2
+        es_combinacion = operacion == "Combinación lineal por bloques"
+        for indice, nombre in enumerate(self.nombres_matrices):
+            controles = self.controles[nombre]
+            if indice < cantidad:
+                controles["panel"].grid()
+            else:
+                controles["panel"].grid_remove()
+            if es_combinacion and indice < cantidad:
+                controles["coeficiente"].grid()
+                controles["etiqueta_coeficiente"].grid()
+            else:
+                controles["coeficiente"].grid_remove()
+                controles["etiqueta_coeficiente"].grid_remove()
+            if indice < cantidad and self.entradas.get(nombre):
+                self.editores[nombre].pack(fill="x", padx=8, pady=8)
+            else:
+                self.editores[nombre].pack_forget()
 
     def mostrar_resultado(self, texto):
         reproducir_sonido_error(self, texto)

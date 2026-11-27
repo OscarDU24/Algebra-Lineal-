@@ -78,6 +78,22 @@ class EliminacionExactaTests(unittest.TestCase):
         self.assertTrue(verificar_solucion(original, x))
         self.assertFalse(verificar_solucion(original, [x[0] + F(1, 10**12), x[1]]))
 
+    def test_sistema_rectangular_indeterminado_expone_parametrizacion(self):
+        resultado = enrutar_resolucion_matricial(
+            [[F(1), F(1), F(1)], [F(2), F(2), F(2)]],
+            vector_b=[F(3), F(6)],
+        )
+        self.assertEqual(
+            resultado["clasificacion"], "Sistema Consistente Indeterminado"
+        )
+        solucion = resultado["solucion_parametrica"]
+        self.assertEqual(solucion["variables_libres"], [1, 2])
+        self.assertEqual(solucion["componentes"][0]["constante"], F(3))
+        self.assertEqual(
+            solucion["componentes"][0]["coeficientes"],
+            {1: F(-1), 2: F(-1)},
+        )
+
 
 class InversaExactaTests(unittest.TestCase):
     def test_inversa_de_fracciones_es_exacta(self):
@@ -110,6 +126,49 @@ class VisualizacionTests(unittest.TestCase):
             [[F(1, 2500), F(1), F(1, 3)]], conv.convertir_a_fraccion
         )
         self.assertEqual(texto, "1/2500x1 + x2 = 1/3")
+
+
+class NuevosModulosTests(unittest.TestCase):
+    def test_operaciones_elementales_conservan_dimension_rectangular(self):
+        from core.matriciales.operacionesMatriciales import (
+            combinar_matrices_elemento_a_elemento,
+        )
+
+        resultado = combinar_matrices_elemento_a_elemento(
+            [[[1, 2], [3, 4]], [[5, 6], [7, 8]]],
+            [2, -1],
+        )
+        self.assertEqual(resultado, [[-3, -2], [-1, 0]])
+        with self.assertRaisesRegex(ValueError, "mismas dimensiones"):
+            combinar_matrices_elemento_a_elemento(
+                [[[1, 2]], [[1], [2]]],
+                [1, 1],
+            )
+
+    def test_clasificacion_de_independencia_y_relacion(self):
+        from core.vectores.eliminacionVectores import clasificar_independencia
+
+        dependientes = clasificar_independencia(
+            [[1, 2, 0], [0, 1, 3], [2, 5, 3]]
+        )
+        caso_independiente = clasificar_independencia(
+            [
+                [1, 2, 0, 1],
+                [0, 1, 1, -1],
+                [2, 0, 1, 3],
+                [1, 0, 2, -1],
+            ]
+        )
+        self.assertFalse(dependientes["independientes"])
+        self.assertEqual(dependientes["relacion"], [-2.0, -1.0, 1.0])
+        self.assertEqual(dependientes["parametrizacion"]["variables_libres"], [2])
+        self.assertEqual(dependientes["relaciones"], [[-2.0, -1.0, 1.0]])
+        self.assertEqual(dependientes["verificaciones"], [[0.0, 0.0, 0.0]])
+        self.assertTrue(dependientes["pasos"])
+        self.assertTrue(caso_independiente["independientes"])
+        self.assertEqual(
+            caso_independiente["parametrizacion"]["variables_libres"], []
+        )
 
 
 if __name__ == "__main__":

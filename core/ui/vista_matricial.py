@@ -49,6 +49,54 @@ ctk.set_default_color_theme("blue")
 
 class VistaMatricial(ctk.CTkToplevel):
 
+    EJEMPLOS = {
+        "Ej. 55 · matrices 2×3": {
+            "matrices": (
+                (("1", "-2", "3"), ("0", "4", "5")),
+                (("3", "1", "-1"), ("2", "-2", "4")),
+            ),
+            "operaciones": (("A + B", (1, 1)), ("A - B", (1, -1))),
+        },
+        "Ej. 56 · matrices 3×2": {
+            "matrices": (
+                (("2", "0"), ("-1", "3"), ("4", "2")),
+                (("-3", "5"), ("2", "1"), ("0", "-4")),
+                (("1", "2"), ("0", "-2"), ("3", "1")),
+            ),
+            "operaciones": (
+                ("A + B", (1, 1, 0)),
+                ("A - C", (1, 0, -1)),
+                ("A + B + C", (1, 1, 1)),
+            ),
+        },
+        "Ej. 57 · matrices 2×4": {
+            "matrices": (
+                (("1", "0", "-2", "3"), ("4", "-1", "2", "0")),
+                (("-2", "3", "1", "2"), ("0", "5", "-3", "4")),
+            ),
+            "operaciones": (("2A + B", (2, 1)), ("A - 3B", (1, -3))),
+        },
+        "Ej. 58 · matrices 4×2": {
+            "matrices": (
+                (("1", "2"), ("0", "-1"), ("3", "4"), ("-2", "5")),
+                (("2", "-3"), ("4", "1"), ("-1", "0"), ("3", "2")),
+            ),
+            "operaciones": (("A + B", (1, 1)), ("2A - B", (2, -1))),
+        },
+        "Ej. 59 · matrices 3×4": {
+            "matrices": (
+                (("1", "2", "0", "-1"), ("3", "-2", "4", "1"), ("0", "5", "-3", "2")),
+                (("-1", "0", "2", "3"), ("2", "1", "-1", "0"), ("4", "-2", "1", "-3")),
+                (("2", "1", "-2", "0"), ("-1", "3", "0", "2"), ("1", "0", "4", "-1")),
+            ),
+            "operaciones": (
+                ("A + B", (1, 1, 0)),
+                ("B - C", (0, 1, -1)),
+                ("A + B + C", (1, 1, 1)),
+            ),
+        },
+    }
+
     def __init__(self, master=None):
         super().__init__(master)
         self.configure(fg_color=FONDO_CALCULADORA)
@@ -61,6 +109,8 @@ class VistaMatricial(ctk.CTkToplevel):
 
         # Entradas de la matriz
         self.matriz_entries = []
+        self.matrices_entradas = []
+        self._operaciones_ejemplo = None
 
         # Entradas de los vectores
         self.vector_entries = []
@@ -79,7 +129,44 @@ class VistaMatricial(ctk.CTkToplevel):
         self.crear_frame_superior()
         self.crear_frame_central()
         self.crear_frame_inferior()
-        instalar_navegacion(self, "matricial")
+        instalar_navegacion(
+            self,
+            "matricial",
+            opciones_ejemplo=self.EJEMPLOS,
+            al_seleccionar_ejemplo=self.seleccionar_ejemplo,
+        )
+
+    def seleccionar_ejemplo(self, nombre):
+        ejemplo = self.EJEMPLOS[nombre]
+        matrices = ejemplo["matrices"]
+        actuales = [
+            entrada.get()
+            for matriz in self.matrices_entradas
+            for fila in matriz
+            for entrada in fila
+        ]
+        nuevos = [valor for matriz in matrices for fila in matriz for valor in fila]
+        if not confirmar_reemplazo(self, actuales, nuevos):
+            return False
+
+        filas = len(matrices[0])
+        columnas = len(matrices[0][0])
+        escribir_campo(self.entry_filas, str(filas))
+        escribir_campo(self.entry_columnas, str(columnas))
+        escribir_campo(self.entry_cantidad_vectores, str(len(matrices)))
+        self._operaciones_ejemplo = ejemplo["operaciones"]
+        self.menu_operacion.set("Operaciones elementales (matrices del banco)")
+        self.cambiar_operacion("Operaciones elementales (matrices del banco)")
+        self.generar_datos()
+        for entradas, valores in zip(self.matrices_entradas, matrices):
+            for fila_entradas, fila_valores in zip(entradas, valores):
+                for entrada, valor in zip(fila_entradas, fila_valores):
+                    escribir_campo(entrada, valor)
+        self.actualizar_previsualizacion()
+        self.mostrar_resultado(
+            f"{nombre} cargado. Pulse «Calcular» para efectuar las operaciones."
+        )
+        return True
 
     def al_cerrar(self):
         if self.master_dashboard is not None:
@@ -258,6 +345,7 @@ class VistaMatricial(ctk.CTkToplevel):
                 "Matriz por escalar (cA)",
                 "Inversa de una Matriz",
                 "Resolver Ax = b",
+                "Operaciones elementales (matrices del banco)",
                 "Tabla de Intercambio",
                 "Flujo de Red",
                 "Matrices Particionadas"
@@ -321,6 +409,8 @@ class VistaMatricial(ctk.CTkToplevel):
 
     def cambiar_operacion(self, operacion=None):
         operacion = operacion or self.menu_operacion.get()
+        if operacion != "Operaciones elementales (matrices del banco)":
+            self._operaciones_ejemplo = None
 
         for frame in (
             self.frame_dimensiones_matriz,
@@ -369,7 +459,8 @@ class VistaMatricial(ctk.CTkToplevel):
             "A(u + v) = Au + Av", "A(cu) = c(Au)",
             "Mostrar columnas de A", "Sistema a ecuación vectorial",
             "Transpuesta de A", "Matriz por escalar (cA)",
-            "Inversa de una Matriz", "Resolver Ax = b"
+            "Inversa de una Matriz", "Resolver Ax = b",
+            "Operaciones elementales (matrices del banco)"
         }
         if operacion in solo_vectores:
             self.lbl_dimension_vector.configure(text="Dimensión del vector:")
@@ -377,7 +468,14 @@ class VistaMatricial(ctk.CTkToplevel):
         elif operacion in operaciones_con_matriz:
             self.frame_dimensiones_matriz.pack(side="left")
 
-        if operacion in {"A(u + v + ...)", "Combinación lineal"}:
+        self.lbl_cantidad_vectores.configure(text="Cantidad de vectores:")
+        if operacion in {
+            "A(u + v + ...)",
+            "Combinación lineal",
+            "Operaciones elementales (matrices del banco)",
+        }:
+            if operacion == "Operaciones elementales (matrices del banco)":
+                self.lbl_cantidad_vectores.configure(text="Cantidad de matrices:")
             self.frame_dimensiones_cantidad.pack(side="left")
 
         if operacion in {
@@ -395,6 +493,7 @@ class VistaMatricial(ctk.CTkToplevel):
         for widget in self.frame_centro.winfo_children():
             widget.destroy()
         self.matriz_entries = []
+        self.matrices_entradas = []
         self.vector_entries = []
         self.vector_b_entries = []
         self.vector_names = []
@@ -459,13 +558,25 @@ class VistaMatricial(ctk.CTkToplevel):
             else:
                 filas = columnas = 0
 
-            if operacion in {"A(u + v + ...)", "Combinación lineal"}:
+            if operacion in {
+                "A(u + v + ...)",
+                "Combinación lineal",
+                "Operaciones elementales (matrices del banco)",
+            }:
                 cantidad_vectores = self._leer_entero_positivo(
                     self.entry_cantidad_vectores
                 )
-                minimo = 2 if operacion == "A(u + v + ...)" else 1
-                if cantidad_vectores < minimo:
-                    raise ValueError(f"Se requieren al menos {minimo} vectores.")
+                minimo = 2 if operacion in {
+                    "A(u + v + ...)",
+                    "Operaciones elementales (matrices del banco)",
+                } else 1
+                if cantidad_vectores < minimo or (
+                    operacion == "Operaciones elementales (matrices del banco)"
+                    and cantidad_vectores > 3
+                ):
+                    raise ValueError(
+                        "Las operaciones del banco requieren dos o tres matrices."
+                    )
             elif operacion == "A(u + v)" or operacion == "A(u + v) = Au + Av" or operacion == "u + v":
                 cantidad_vectores = 2
             elif requiere_vectores:
@@ -482,20 +593,46 @@ class VistaMatricial(ctk.CTkToplevel):
         fila_siguiente = 0
 
         if requiere_matriz:
-            ctk.CTkLabel(
-                self.frame_centro,
-                text="MATRIZ A",
-                font=("Arial", 18, "bold")
-            ).grid(row=0, column=0, columnspan=columnas, pady=10)
-            for i in range(filas):
-                fila_entries = []
-                for j in range(columnas):
-                    entry = ctk.CTkEntry(self.frame_centro, width=80)
-                    entry.grid(row=i + 1, column=j, padx=5, pady=5)
-                    entry.bind("<KeyRelease>", lambda event: self.actualizar_previsualizacion())
-                    fila_entries.append(entry)
-                self.matriz_entries.append(fila_entries)
-            fila_siguiente = filas + 3
+            matrices_a_generar = (
+                cantidad_vectores
+                if operacion == "Operaciones elementales (matrices del banco)"
+                else 1
+            )
+            for indice_matriz in range(matrices_a_generar):
+                nombre_matriz = chr(ord("A") + indice_matriz)
+                ctk.CTkLabel(
+                    self.frame_centro,
+                    text=f"MATRIZ {nombre_matriz}",
+                    font=("Arial", 18, "bold")
+                ).grid(
+                    row=indice_matriz * (filas + 2),
+                    column=0,
+                    columnspan=columnas,
+                    pady=10,
+                )
+                entradas_matriz = []
+                fila_inicio = indice_matriz * (filas + 2) + 1
+                for i in range(filas):
+                    fila_entries = []
+                    for j in range(columnas):
+                        entry = ctk.CTkEntry(self.frame_centro, width=80)
+                        entry.grid(
+                            row=fila_inicio + i,
+                            column=j,
+                            padx=5,
+                            pady=5,
+                        )
+                        entry.bind(
+                            "<KeyRelease>",
+                            lambda event: self.actualizar_previsualizacion(),
+                        )
+                        fila_entries.append(entry)
+                    entradas_matriz.append(fila_entries)
+                self.matrices_entradas.append(entradas_matriz)
+            self.matriz_entries = (
+                self.matrices_entradas[0] if self.matrices_entradas else []
+            )
+            fila_siguiente = matrices_a_generar * (filas + 2)
 
         if requiere_vectores:
             ctk.CTkLabel(
@@ -546,7 +683,19 @@ class VistaMatricial(ctk.CTkToplevel):
             return
 
         lineas = []
-        if self.matriz_entries:
+        if (
+            self.menu_operacion.get()
+            == "Operaciones elementales (matrices del banco)"
+        ):
+            for indice, matriz in enumerate(self.matrices_entradas):
+                lineas.append(f"{chr(ord('A') + indice)} =")
+                lineas.extend(
+                    "[ " + ", ".join(
+                        entrada.get().strip() or "_" for entrada in fila
+                    ) + " ]"
+                    for fila in matriz
+                )
+        elif self.matriz_entries:
             lineas.append("A =")
             lineas.extend(
                 "[ " + ", ".join(entry.get().strip() or "_" for entry in fila) + " ]"
@@ -964,6 +1113,42 @@ class VistaMatricial(ctk.CTkToplevel):
 
         self.mostrar_resultado("\n".join(salida))
 
+    def calcular_operaciones_banco(self):
+        if not self._operaciones_ejemplo:
+            raise ValueError(
+                "Seleccione uno de los ejercicios 55–59 del banco."
+            )
+        matrices = []
+        for indice_matriz, entradas in enumerate(self.matrices_entradas):
+            matriz = []
+            nombre = chr(ord("A") + indice_matriz)
+            for indice_fila, fila_entradas in enumerate(entradas):
+                fila = []
+                for indice_columna, entrada in enumerate(fila_entradas):
+                    valor = conv.convertir_a_decimal(entrada.get())
+                    if valor is None:
+                        raise ValueError(
+                            f"El elemento {nombre}[{indice_fila + 1},"
+                            f"{indice_columna + 1}] no es un número válido."
+                        )
+                    fila.append(valor)
+                matriz.append(fila)
+            matrices.append(matriz)
+
+        salida = ["OPERACIONES CON MATRICES RECTANGULARES", ""]
+        for expresion, coeficientes in self._operaciones_ejemplo:
+            resultado = op.combinar_matrices_elemento_a_elemento(
+                matrices, coeficientes
+            )
+            salida.extend(
+                [
+                    f"{expresion} =",
+                    vis.matriz_a_string(resultado, self.menu_formato.get()),
+                    "",
+                ]
+            )
+        self.mostrar_resultado("\n".join(salida).rstrip())
+
     def _abrir_secundaria(self, constructor, nombre):
         """Abre una herramienta secundaria y oculta esta ventana solo si se creó.
 
@@ -1018,6 +1203,9 @@ class VistaMatricial(ctk.CTkToplevel):
                 return
             if operacion == "Matrices Particionadas":
                 self.abrir_particiones()
+                return
+            if operacion == "Operaciones elementales (matrices del banco)":
+                self.calcular_operaciones_banco()
                 return
 
             if operacion == "A × u":

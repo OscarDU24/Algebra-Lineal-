@@ -136,7 +136,7 @@ class VistaBiseccion(ctk.CTkFrame):
         self.contenedor_salida, self.texto_salida, self.zoom_salida = (
             crear_consola_resultados(
                 salida,
-                tamano=11,
+                tamano=12,
                 formateador_copia=self._formatear_reporte_copiado,
                 al_copiar=self._notificar_copia,
             )

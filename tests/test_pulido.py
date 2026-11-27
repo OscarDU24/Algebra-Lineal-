@@ -6,13 +6,14 @@ from fractions import Fraction as F
 
 from core.lineal.eliminacion import eliminacion_por_filas
 from core.lineal.solucion import enrutar_resolucion_matricial
-from core.metodos_numericos.biseccion import _crear_funcion
+from core.metodos_numericos.biseccion import _crear_funcion, resolver_biseccion
 from core.metodos_numericos.metodo_secante import resolver_secante
 from core.metodos_numericos.newton_raphson import (
     ESTADO_RESIDUO_SIN_SIGNO,
     resolver_newton_raphson,
     verificar_cambio_de_signo,
 )
+from core.metodos_numericos.regla_falsa import resolver_regla_falsa
 
 
 class ResiduoSinCambioDeSignoTests(unittest.TestCase):
@@ -66,6 +67,63 @@ class FormatoDePasosTests(unittest.TestCase):
         )
         self.assertIn("<", " ".join(resultado["pasos_despeje"]))
         self.assertEqual(resultado["solucion"], [F(2, 5), F(-1, 5)])
+
+
+class NuevosEjemplosNoLinealesTests(unittest.TestCase):
+    def test_ejemplos_40_a_49_resuelven_con_sus_datos_iniciales(self):
+        from core.ui.vista_metodos_numericos import VistaMetodosNumericos
+
+        for numero in range(40, 50):
+            nombre = f"Ej. {numero}"
+            ejemplo = VistaMetodosNumericos.EJEMPLOS[nombre]
+            datos = ejemplo["datos"]
+            if "a" in datos:
+                argumentos = (
+                    ejemplo["funcion"],
+                    datos["a"],
+                    datos["b"],
+                    "1e-6",
+                )
+                if numero == 46:
+                    resultado = resolver_regla_falsa(*argumentos, 100)
+                else:
+                    resultado = resolver_biseccion(*argumentos)
+            elif "x1" in datos:
+                resultado = resolver_secante(
+                    ejemplo["funcion"],
+                    datos["x0"],
+                    datos["x1"],
+                    "1e-6",
+                    100,
+                )
+            else:
+                resultado = resolver_newton_raphson(
+                    ejemplo["funcion"],
+                    datos["x0"],
+                    "1e-6",
+                    100,
+                )
+
+            convergio = resultado.get(
+                "convergio", resultado.get("raiz") is not None
+            )
+            self.assertTrue(convergio, nombre)
+
+    def test_ejemplos_adicionales_sin_numero_respetan_su_dominio(self):
+        from core.ui.vista_metodos_numericos import VistaMetodosNumericos
+
+        for nombre in (
+            "Adic. radical (sin número)",
+            "Adic. exp-trig (sin número)",
+        ):
+            ejemplo = VistaMetodosNumericos.EJEMPLOS[nombre]
+            resultado = resolver_biseccion(
+                ejemplo["funcion"],
+                ejemplo["datos"]["a"],
+                ejemplo["datos"]["b"],
+                "1e-6",
+            )
+            self.assertIsNotNone(resultado["raiz"], nombre)
 
 
 class VentanasSecundariasTests(unittest.TestCase):

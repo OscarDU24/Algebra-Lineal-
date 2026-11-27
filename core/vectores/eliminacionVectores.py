@@ -19,6 +19,64 @@ def verificar_dimensiones(vector_u, vector_v):
     return len(vector_u) == len(vector_v)
 
 
+def clasificar_independencia(vectores):
+    """Clasifica columnas vectoriales y devuelve una relación si son dependientes."""
+    if not vectores:
+        raise ValueError("Debe proporcionarse al menos un vector.")
+    dimension = len(vectores[0])
+    if dimension == 0 or any(len(vector) != dimension for vector in vectores):
+        raise ValueError("Los vectores deben tener una dimensión común y no vacía.")
+
+    from core.lineal.solucion import enrutar_resolucion_matricial
+
+    matriz_columnas = [
+        [vector[fila] for vector in vectores]
+        for fila in range(dimension)
+    ]
+    resultado = enrutar_resolucion_matricial(
+        matriz_columnas,
+        vector_b=[0] * dimension,
+        metodo="gauss_jordan",
+    )
+    parametrizacion = resultado["solucion_parametrica"]
+    if parametrizacion is None:
+        from core.lineal.solucion import extraer_solucion_parametrica
+
+        parametrizacion = extraer_solucion_parametrica(
+            resultado["matriz_resultado"],
+            len(vectores),
+            resultado["pivotes"],
+        )
+
+    relaciones = [
+        [
+            componente["coeficientes"][parametro]
+            for componente in parametrizacion["componentes"]
+        ]
+        for parametro in parametrizacion["variables_libres"]
+    ]
+    verificaciones = [
+        [
+            sum(
+                coeficiente * vector[fila]
+                for coeficiente, vector in zip(relacion, vectores)
+            )
+            for fila in range(dimension)
+        ]
+        for relacion in relaciones
+    ]
+    return {
+        "independientes": not relaciones,
+        "rango": len(resultado["pivotes"]),
+        "relacion": relaciones[0] if relaciones else None,
+        "relaciones": relaciones,
+        "verificaciones": verificaciones,
+        "parametrizacion": parametrizacion,
+        "rref": resultado["matriz_resultado"],
+        "pasos": resultado["pasos"],
+    }
+
+
 # ============================================================
 # OPERACIONES BASICAS CON VECTORES
 # ============================================================

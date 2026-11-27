@@ -12,7 +12,14 @@ comprobaron contra los conversores del código (2026-11-18):
 padre; si ya existe, la trae al frente y actualiza su contenido.
 """
 
+import tkinter as tk
+
 from core.ui.ctk_compat import ctk
+from core.ui.recursos_imagenes import (
+    ICONOS_AYUDA,
+    cargar_imagen_ctk,
+    nombre_variante_oscura,
+)
 from core.ui.tema import (
     FONDO_CALCULADORA,
     TEXTO_CLARO,
@@ -103,11 +110,11 @@ CONTENIDO = {
     },
     "particiones": {
         "titulo": "Matrices Particionadas",
-        "para_que": "Suma y multiplicación por bloques, e inversa de una matriz triangular superior por bloques.",
-        "datos": "Elija la operación, las dimensiones y los cortes de bloques; pulse «Generar editores», complete las matrices y pulse «Calcular».",
+        "para_que": "Suma, resta, combinación lineal y producto encadenado de 2 a 10 matrices por bloques; también calcula la inversa de una matriz triangular superior por bloques.",
+        "datos": "Elija la operación y la cantidad de matrices, indique dimensiones y cortes de bloques; pulse «Generar editores», complete las matrices (y coeficientes en combinaciones lineales) y pulse «Calcular».",
         "formatos": NUMEROS_EXACTOS,
         "ejemplo": "A = [[2, 1], [0, 3]] con corte 1|1, inversa triangular  →  [[1/2, −1/6], [0, 1/3]].",
-        "restricciones": "Los cortes deben ser compatibles entre A y B; para la inversa, los bloques diagonales deben ser invertibles.",
+        "restricciones": "Las sumas y restas requieren cortes coincidentes; los productos encadenados requieren particiones internas conformables. Para la inversa, los bloques diagonales deben ser invertibles.",
         "salida": "Bloques de entrada, operaciones por bloque y la matriz reensamblada.",
     },
     "sistemas": {
@@ -117,7 +124,7 @@ CONTENIDO = {
         "formatos": NUMEROS_EXACTOS,
         "ejemplo": "x + 2y = 5, 3x + 4y = 6  →  x = −4, y = 9/2.",
         "restricciones": "Cramer y LU requieren A cuadrada; Cramer, además, det(A) ≠ 0.",
-        "salida": "Procedimiento del método elegido y la solución, o la clasificación del sistema; en independencia, el número de pivotes y la conclusión.",
+        "salida": "Procedimiento del método elegido y la solución, o la clasificación del sistema; en independencia, pasos de Gauss-Jordan, parametrización de coeficientes y verificación de relaciones.",
     },
     "limites": {
         "titulo": "Evaluación de Límites",
@@ -139,12 +146,12 @@ CONTENIDO = {
     },
     "determinantes": {
         "titulo": "Determinantes y Factorización LU",
-        "para_que": "Calcular det(A) con Sarrus, cofactores o LU, mostrando cada paso.",
+        "para_que": "Calcular det(A) con Sarrus, cofactores o LU, mostrando cada paso; también muestra A⁻¹ si existe y comprueba A·A⁻¹ = I.",
         "datos": "Indique el orden n, pulse «Generar matriz», complete A, elija el método y pulse «Calcular».",
         "formatos": NUMEROS_EXACTOS,
         "ejemplo": "A = [[2, −1, 0], [1, 3, 2], [0, 1, 4]]  →  det(A) = 24.",
         "restricciones": "Sarrus solo para 3×3 y 4×4. «Automático» usa el cálculo directo hasta orden 3 y LU desde orden 4.",
-        "salida": "La evaluación de eficiencia aparece arriba; el procedimiento y el determinante, en la consola inferior.",
+        "salida": "La evaluación de eficiencia aparece arriba; el procedimiento, determinante, inversa y comprobación (o la razón por la que no existe) aparecen en la consola inferior.",
     },
     "biseccion": {
         "titulo": "Método de Bisección",
@@ -204,6 +211,21 @@ def texto_ayuda(clave):
     return "\n".join(partes)
 
 
+def _actualizar_encabezado(ventana, clave):
+    contenido = CONTENIDO.get(clave, CONTENIDO["general"])
+    ventana._titulo_ayuda.configure(text=contenido["titulo"])
+    icono = ICONOS_AYUDA.get(clave, ICONOS_AYUDA["general"])
+    clave_imagen = (icono, 56, 56)
+    if clave_imagen not in ventana._imagenes:
+        ventana._imagenes[clave_imagen] = cargar_imagen_ctk(
+            icono,
+            (56, 56),
+            variante_oscura=nombre_variante_oscura(icono),
+        )
+    imagen = ventana._imagenes[clave_imagen]
+    ventana._icono_ayuda.configure(image=imagen, text="")
+
+
 def mostrar_ayuda(padre, clave):
     """Abre (o trae al frente) la ventana de ayuda de ``padre``."""
     from core.ui.zoom_resultados import crear_consola_resultados, escribir_consola
@@ -216,6 +238,7 @@ def mostrar_ayuda(padre, clave):
     if existe:
         escribir_consola(ventana._texto, texto_ayuda(clave))
         ventana.title(f"Ayuda · {CONTENIDO.get(clave, CONTENIDO['general'])['titulo']}")
+        _actualizar_encabezado(ventana, clave)
         ventana.deiconify()
         ventana.lift()
         ventana.focus_force()
@@ -228,6 +251,26 @@ def mostrar_ayuda(padre, clave):
     ventana.minsize(420, 320)
     ventana.transient(padre)
     padre._ventana_ayuda = ventana
+    ventana._imagenes = {}
+
+    encabezado = ctk.CTkFrame(ventana, fg_color="transparent")
+    encabezado.pack(fill="x", padx=12, pady=(12, 4))
+    ventana._icono_ayuda = ctk.CTkLabel(
+        encabezado,
+        text="",
+        width=56,
+        height=56,
+    )
+    ventana._icono_ayuda.pack(side="left", padx=(0, 10))
+    ventana._titulo_ayuda = ctk.CTkLabel(
+        encabezado,
+        text="",
+        text_color=TEXTO_CLARO,
+        font=("Segoe UI", 18, "bold"),
+        anchor="w",
+    )
+    ventana._titulo_ayuda.pack(side="left", fill="x", expand=True)
+    _actualizar_encabezado(ventana, clave)
 
     contenedor, texto, _zoom = crear_consola_resultados(
         ventana, tamano=12, wrap="word", limpiable=False
@@ -268,9 +311,19 @@ def mostrar_ayuda(padre, clave):
     ventana.protocol("WM_DELETE_WINDOW", cerrar)
     ventana.bind("<Escape>", cerrar)
     ventana._cerrar = cerrar
-    ventana.after(50, ventana.focus_force)
+    trabajos = []
+    trabajos.append(ventana.after(50, ventana.focus_force))
     if padre_modal:
-        ventana.after(60, ventana.grab_set)
+        trabajos.append(ventana.after(60, ventana.grab_set))
+
+    def cancelar_trabajos(_evento=None):
+        for trabajo in trabajos:
+            try:
+                ventana.after_cancel(trabajo)
+            except tk.TclError:
+                pass
+
+    ventana.bind("<Destroy>", cancelar_trabajos, add="+")
     return ventana
 
 

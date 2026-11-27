@@ -244,9 +244,11 @@ def crear_consola_resultados(
     contenedor = ctk.CTkFrame(master, fg_color="transparent")
     barra = ctk.CTkFrame(contenedor, fg_color="transparent")
     barra.pack(fill="x", pady=(0, 2))
+    barra_acciones = ctk.CTkFrame(barra, fg_color="transparent")
+    barra_zoom = ctk.CTkFrame(barra, fg_color="transparent")
     if titulo:
         ctk.CTkLabel(
-            barra,
+            barra_acciones,
             text=titulo,
             text_color=TEXTO_CLARO,
             font=("Segoe UI", 13, "bold"),
@@ -260,11 +262,35 @@ def crear_consola_resultados(
     textbox.configure(state="disabled")
     zoom = ZoomConsola(textbox, tamano)
 
-    _crear_acciones(barra, textbox, limpiable, formateador_copia, al_copiar)
+    _crear_acciones(
+        barra_acciones, textbox, limpiable, formateador_copia, al_copiar
+    )
+    for atributo in (
+        "boton_copiar",
+        "boton_limpiar_resultados",
+        "aviso",
+        "copiar",
+    ):
+        setattr(barra, atributo, getattr(barra_acciones, atributo))
     contenedor.barra = barra
-    controles = crear_controles_zoom(barra, zoom)
-    controles.pack(side="right")
+    controles = crear_controles_zoom(barra_zoom, zoom)
     contenedor.controles_zoom = controles
+
+    def ajustar_disposicion(evento):
+        disposicion = "apilada" if evento.width < 760 else "horizontal"
+        if getattr(barra, "disposicion", None) == disposicion:
+            return
+        barra_acciones.pack_forget()
+        barra_zoom.pack_forget()
+        if disposicion == "apilada":
+            barra_acciones.pack(fill="x")
+            barra_zoom.pack(anchor="e")
+        else:
+            barra_zoom.pack(side="right")
+            barra_acciones.pack(side="left", fill="x", expand=True)
+        barra.disposicion = disposicion
+
+    barra.bind("<Configure>", ajustar_disposicion, add="+")
     return contenedor, textbox, zoom
 
 

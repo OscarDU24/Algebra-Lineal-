@@ -1,5 +1,6 @@
 """Operaciones matemáticas con matrices particionadas en bloques 2 x 2."""
 
+from fractions import Fraction
 
 _NOMBRES_BLOQUES = ("A11", "A12", "A21", "A22")
 
@@ -78,17 +79,52 @@ def reensamblar_bloques(A_bloques):
 
 def suma_bloques(A_bloques, B_bloques):
     """Suma dos matrices de bloques posición por posición."""
-    dimensiones_a = _validar_bloques(A_bloques, "A")
-    dimensiones_b = _validar_bloques(B_bloques, "B")
+    return combinacion_lineal_bloques([A_bloques, B_bloques], [1, 1])
+
+
+def resta_bloques(A_bloques, B_bloques):
+    """Resta dos matrices de bloques posición por posición."""
+    return combinacion_lineal_bloques([A_bloques, B_bloques], [1, -1])
+
+
+def combinacion_lineal_bloques(matrices_bloques, coeficientes):
+    """Combina matrices con particiones coincidentes y coeficientes escalares."""
+    if not matrices_bloques:
+        raise ValueError("Debe proporcionarse al menos una matriz particionada.")
+    if len(matrices_bloques) != len(coeficientes):
+        raise ValueError("Debe indicarse un coeficiente por cada matriz.")
+    if any(
+        isinstance(coeficiente, bool)
+        or not isinstance(coeficiente, (int, float, Fraction))
+        for coeficiente in coeficientes
+    ):
+        raise ValueError("Los coeficientes deben ser números reales.")
+
+    dimensiones = [
+        _validar_bloques(matriz, f"La matriz {indice + 1}")
+        for indice, matriz in enumerate(matrices_bloques)
+    ]
+    dimensiones_base = dimensiones[0]
+    for indice, dimensiones_matriz in enumerate(dimensiones[1:], start=2):
+        for nombre in _NOMBRES_BLOQUES:
+            if dimensiones_matriz[nombre] != dimensiones_base[nombre]:
+                raise ValueError(
+                    f"El bloque {nombre} de la matriz {indice} debe tener "
+                    "las mismas dimensiones que los bloques correspondientes."
+                )
+
+    dimensiones_a = dimensiones_base
     resultado = {}
     for nombre in _NOMBRES_BLOQUES:
-        if dimensiones_a[nombre] != dimensiones_b[nombre]:
-            raise ValueError(
-                f"Los bloques A.{nombre} y B.{nombre} deben tener las mismas dimensiones."
-            )
         resultado[nombre] = [
-            [valor_a + valor_b for valor_a, valor_b in zip(fila_a, fila_b)]
-            for fila_a, fila_b in zip(A_bloques[nombre], B_bloques[nombre])
+            [
+                sum(
+                    coeficiente * matriz[nombre][fila][columna]
+                    for matriz, coeficiente in zip(matrices_bloques, coeficientes)
+                )
+                for columna in range(dimensiones_a[nombre][1])
+            ]
+            for fila in range(dimensiones_a[nombre][0])
         ]
     return resultado
 

@@ -75,6 +75,90 @@ class PreferenciasTests(_ConfigTemporal):
         self.assertNotIn(repositorio, [carpeta, *carpeta.parents])
 
 
+class PreparacionTests(_ConfigTemporal):
+    def test_solo_cuenta_modulos_distintos_y_persiste_al_recargar(self):
+        from core.ui import preparacion
+
+        self.assertTrue(preparacion.requiere_preparacion())
+        self.assertTrue(preparacion.registrar_modulo_completado("matriz"))
+        self.assertTrue(preparacion.registrar_modulo_completado("matriz"))
+        self.assertEqual(preparacion.cantidad_completada(), 1)
+        self.assertTrue(preparacion.registrar_modulo_completado("numerica"))
+        self.assertTrue(preparacion.requiere_preparacion())
+        self.assertTrue(preparacion.registrar_modulo_completado("metodos"))
+        self.assertFalse(preparacion.requiere_preparacion())
+        estado = preparacion.cargar()
+        self.assertEqual(
+            estado["progreso"]["modulos_completados"],
+            ["matriz", "numerica", "metodos"],
+        )
+        self.assertTrue(estado["preferencia"]["mostrar_centro_al_iniciar"])
+
+    def test_preferencia_de_inicio_es_independiente_del_progreso(self):
+        from core.ui import preparacion
+
+        self.assertTrue(preparacion.registrar_modulo_completado("matriz"))
+        self.assertTrue(preparacion.guardar_preferencia(False))
+        estado = preparacion.cargar()
+        self.assertEqual(
+            estado["progreso"]["modulos_completados"], ["matriz"]
+        )
+        self.assertFalse(estado["preferencia"]["mostrar_centro_al_iniciar"])
+        self.assertTrue(preparacion.requiere_preparacion())
+        datos = json.loads(preparacion.ruta_progreso().read_text(encoding="utf-8"))
+        self.assertIn("progreso", datos)
+        self.assertIn("preferencia", datos)
+
+    def test_preferencia_de_inicio_existente_se_migra_sin_progreso_falso(self):
+        from core.ui import preparacion
+
+        self.assertTrue(preferencias.guardar(mostrar_bienvenida=False))
+        estado = preparacion.cargar()
+        self.assertEqual(estado["progreso"]["modulos_completados"], [])
+        self.assertFalse(estado["preferencia"]["mostrar_centro_al_iniciar"])
+        self.assertTrue(preparacion.requiere_preparacion())
+
+    def test_configuracion_danada_se_recupera_sin_registrar_finalizaciones(self):
+        from core.ui import preparacion
+
+        ruta = preparacion.ruta_progreso()
+        ruta.parent.mkdir(parents=True, exist_ok=True)
+        ruta.write_text("{configuración dañada", encoding="utf-8")
+        with self.assertLogs("heyalgb.preparacion", level="WARNING"):
+            estado = preparacion.cargar()
+        self.assertEqual(estado["progreso"]["modulos_completados"], [])
+        self.assertTrue(estado["preferencia"]["mostrar_centro_al_iniciar"])
+        self.assertTrue(preparacion.requiere_preparacion())
+        self.assertTrue(preparacion.registrar_modulo_completado("matriz"))
+        self.assertEqual(preparacion.cantidad_completada(), 1)
+        self.assertTrue(preparacion.requiere_preparacion())
+
+    def test_cambiar_version_no_reinicia_progreso_existente(self):
+        from core.ui import preparacion
+
+        ruta = preparacion.ruta_progreso()
+        ruta.parent.mkdir(parents=True, exist_ok=True)
+        ruta.write_text(
+            json.dumps(
+                {
+                    "version": 999,
+                    "progreso": {
+                        "modulos_completados": ["matriz", "numerica"]
+                    },
+                    "preferencia": {
+                        "mostrar_centro_al_iniciar": False
+                    },
+                }
+            ),
+            encoding="utf-8",
+        )
+        self.assertEqual(preparacion.cantidad_completada(), 2)
+        self.assertTrue(preparacion.requiere_preparacion())
+        self.assertFalse(preparacion.mostrar_centro_al_iniciar())
+        self.assertTrue(preparacion.registrar_modulo_completado("metodos"))
+        self.assertFalse(preparacion.requiere_preparacion())
+
+
 class AyudaContenidoTests(unittest.TestCase):
     def test_todas_las_herramientas_tienen_ayuda_completa(self):
         from core.ui.ayuda import CONTENIDO, texto_ayuda
@@ -116,6 +200,10 @@ class AyudaContenidoTests(unittest.TestCase):
 class _ConTk(_ConfigTemporal):
     def setUp(self):
         super().setUp()
+        from core.ui import preparacion
+
+        for modulo in preparacion.MODULOS_REQUERIDOS:
+            preparacion.registrar_modulo_completado(modulo)
         try:
             self.root = tk.Tk()
         except tk.TclError as error:
@@ -188,9 +276,15 @@ class NavegacionTests(_ConTk):
 
         vista = self._abrir_limites()
         primera = mostrar_ayuda(vista, "limites")
+        self.assertEqual(primera._titulo_ayuda.cget("text"), "Evaluación de Límites")
+        self.assertTrue(primera._imagenes)
         segunda = mostrar_ayuda(vista, "limites")
         self.assertIs(primera, segunda)
         self.assertIn("EJEMPLO VÁLIDO", primera._texto.get("1.0", "end"))
+        mostrar_ayuda(vista, "matriz")
+        self.assertEqual(
+            primera._titulo_ayuda.cget("text"), "Operaciones Básicas de Matrices"
+        )
         vista.volver()
         self.assertFalse(primera.winfo_exists())
 
@@ -233,7 +327,7 @@ class MetodosNumericosPresentationTests(_ConTk):
         selector = vista._selector_ejemplo
         self.assertEqual(selector.get(), "Cargar ejemplo...")
         self.assertEqual(tuple(selector.cget("values")), tuple(vista.EJEMPLOS))
-        self.assertEqual(len(vista.EJEMPLOS), 12)
+        self.assertEqual(len(vista.EJEMPLOS), 24)
 
         selector.set("Ej. 2b (raíz mayor)")
         with mock.patch(
@@ -266,6 +360,33 @@ class MetodosNumericosPresentationTests(_ConTk):
             selector._command("Ej. 1")
         self.assertEqual(selector.get(), "Cargar ejemplo...")
         self.assertFalse(vista._guardia_cambios.modificada)
+
+    def test_ejemplos_40_a_49_cargan_operacion_metodo_y_datos(self):
+        from core.ui.vista_metodos_numericos import VistaMetodosNumericos
+
+        self.root.withdraw()
+        vista = VistaMetodosNumericos(self.root)
+        vista.geometry("+-4000+-4000")
+        self.root.update()
+
+        for numero in range(40, 50):
+            nombre = f"Ej. {numero}"
+            with mock.patch(
+                "core.ui.vista_metodos_numericos.confirmar_reemplazo",
+                return_value=True,
+            ):
+                self.assertTrue(vista.seleccionar_ejemplo(nombre))
+            ejemplo = vista.EJEMPLOS[nombre]
+            self.assertEqual(vista._operacion_activa, ejemplo["operacion"])
+            panel = vista._paneles[ejemplo["operacion"]]
+            self.assertEqual(panel.funcion_var.get(), ejemplo["funcion"])
+            if "metodo" in ejemplo:
+                self.assertEqual(panel.metodo_var.get(), ejemplo["metodo"])
+            for clave, valor in ejemplo["datos"].items():
+                self.assertEqual(panel.entradas[clave].get(), valor)
+
+        vista._guardia_cambios.modificada = False
+        vista.volver()
 
     def test_salida_biseccion_y_copia_academica(self):
         from core.ui.vista_biseccion import VistaBiseccion
@@ -377,6 +498,153 @@ class MetodosNumericosPresentationTests(_ConTk):
         vista.al_cerrar()
 
 
+class BancoLinealTests(_ConTk):
+    def test_sistemas_50_a_54_se_cargan_y_exponen_solucion_general(self):
+        from core.ui.vista_matriz import VistaMatriz
+
+        self.root.withdraw()
+        vista = VistaMatriz(self.root)
+        vista.geometry("+-4000+-4000")
+        for numero in range(50, 55):
+            nombre = next(
+                clave for clave in vista.EJEMPLOS
+                if clave.startswith(f"Ej. {numero} ")
+            )
+            with mock.patch(
+                "core.ui.vista_matriz.confirmar_reemplazo",
+                return_value=True,
+            ):
+                self.assertTrue(vista.seleccionar_ejemplo(nombre))
+            vista.accion_resolver()
+            salida = vista.txt_resultados.get("1.0", "end")
+            self.assertIn("Clasificación:", salida)
+            if numero in {50, 52, 54}:
+                self.assertIn("Representación paramétrica:", salida)
+            if numero == 51:
+                self.assertIn("Contradicción en la fila", salida)
+        vista._guardia_cambios.modificada = False
+        vista.volver()
+
+    def test_matrices_55_a_59_cargan_y_calculan_sus_operaciones(self):
+        from core.ui.vista_matricial import VistaMatricial
+
+        self.root.withdraw()
+        vista = VistaMatricial(self.root)
+        vista.geometry("+-4000+-4000")
+        for numero in range(55, 60):
+            nombre = next(
+                clave for clave in vista.EJEMPLOS
+                if clave.startswith(f"Ej. {numero} ")
+            )
+            with mock.patch(
+                "core.ui.vista_matricial.confirmar_reemplazo",
+                return_value=True,
+            ):
+                self.assertTrue(vista.seleccionar_ejemplo(nombre))
+            vista.calcular_operaciones_banco()
+            salida = vista.texto_resultado.get("1.0", "end")
+            for expresion, _ in vista.EJEMPLOS[nombre]["operaciones"]:
+                self.assertIn(expresion, salida)
+        vista.volver()
+
+    def test_independencia_60_a_64_se_carga_y_clasifica(self):
+        from core.ui.vista_vector import VistaVector
+
+        self.root.withdraw()
+        vista = VistaVector(self.root)
+        vista.geometry("+-4000+-4000")
+        for numero in range(60, 65):
+            nombre = next(
+                clave for clave in vista.EJEMPLOS
+                if clave.startswith(f"Ej. {numero} ")
+            )
+            with mock.patch(
+                "core.ui.vista_vector.confirmar_reemplazo",
+                return_value=True,
+            ):
+                self.assertTrue(vista.seleccionar_ejemplo(nombre))
+            vista.calcular_independencia_lineal()
+            salida = vista.txt_resultados.get("1.0", "end")
+            self.assertIn("dependiente", salida)
+            self.assertIn("Procedimiento de Gauss-Jordan", salida)
+            self.assertIn("Forma reducida", salida)
+            if numero == 60:
+                self.assertIn("Solución algebraica paramétrica", salida)
+                self.assertIn("Verificación por componentes", salida)
+        vista.volver()
+
+    def test_particionadas_admite_combinacion_escalar_de_tres_matrices(self):
+        from core.ui.particiones_gui import VistaParticiones
+
+        self.root.withdraw()
+        vista = VistaParticiones(self.root)
+        vista.geometry("+-4000+-4000")
+        vista.entrada_cantidad.delete(0, "end")
+        vista.entrada_cantidad.insert(0, "3")
+        vista.menu_operacion.set("Combinación lineal por bloques")
+        vista.generar_datos()
+
+        matrices = (
+            [[1, 2], [3, 4]],
+            [[5, 6], [7, 8]],
+            [[2, 1], [0, -1]],
+        )
+        for nombre, matriz, coeficiente in zip("ABC", matrices, ("1/2", "-1", "2")):
+            for fila_entradas, fila_valores in zip(
+                vista.entradas[nombre], matriz
+            ):
+                for entrada, valor in zip(fila_entradas, fila_valores):
+                    entrada.insert(0, str(valor))
+            vista.controles[nombre]["coeficiente"].delete(0, "end")
+            vista.controles[nombre]["coeficiente"].insert(0, coeficiente)
+
+        vista.calcular()
+        salida = vista.texto_resultado.get("1.0", "end")
+        self.assertIn("MATRIZ 1/2·A - B + 2·C REENSAMBLADA", salida)
+        self.assertIn("[ -1/2   -3 ]", salida)
+        vista.entrada_cantidad.delete(0, "end")
+        vista.entrada_cantidad.insert(0, "10")
+        self.assertEqual(vista._cantidad_requerida(), 10)
+        with self.assertRaisesRegex(ValueError, "entre 2 y 10"):
+            vista.entrada_cantidad.delete(0, "end")
+            vista.entrada_cantidad.insert(0, "1")
+            vista._cantidad_requerida()
+        with self.assertRaisesRegex(ValueError, "entre 2 y 10"):
+            vista.entrada_cantidad.delete(0, "end")
+            vista.entrada_cantidad.insert(0, "11")
+            vista._cantidad_requerida()
+        vista.al_cerrar()
+
+    def test_particionadas_encadena_el_producto_de_tres_matrices(self):
+        from core.ui.particiones_gui import VistaParticiones
+
+        self.root.withdraw()
+        vista = VistaParticiones(self.root)
+        vista.geometry("+-4000+-4000")
+        vista.entrada_cantidad.delete(0, "end")
+        vista.entrada_cantidad.insert(0, "3")
+        vista.menu_operacion.set("Multiplicación por bloques")
+        vista.generar_datos()
+
+        matrices = (
+            [[1, 0], [0, 1]],
+            [[2, 0], [0, 2]],
+            [[3, 0], [0, 3]],
+        )
+        for nombre, matriz in zip("ABC", matrices):
+            for fila_entradas, fila_valores in zip(
+                vista.entradas[nombre], matriz
+            ):
+                for entrada, valor in zip(fila_entradas, fila_valores):
+                    entrada.insert(0, str(valor))
+
+        vista.calcular()
+        salida = vista.texto_resultado.get("1.0", "end")
+        self.assertIn("MATRIZ A × B × C REENSAMBLADA", salida)
+        self.assertIn("[ 6   0 ]", salida)
+        vista.al_cerrar()
+
+
 class DashboardRegresoTests(_ConTk):
     def test_dashboard_alinea_controles_y_equilibra_margenes_de_tarjetas(self):
         from core.ui.dashboard import Dashboard
@@ -480,26 +748,275 @@ class BienvenidaTests(_ConTk):
         acciones = []
         guia = mostrar_bienvenida_si_corresponde(
             self.root,
-            al_comenzar=lambda: acciones.append("comenzar"),
+            al_comenzar=lambda *_args: acciones.append("comenzar"),
             al_omitir=lambda: acciones.append("omitir"),
         )
         self.assertIsInstance(guia, GuiaBienvenida)
         self.assertIs(guia.master, self.root)
         self.assertIs(abrir_bienvenida(self.root), guia)
-        guia.var_no_mostrar.set(True)
-        guia.comenzar()
-        self.assertFalse(preferencias.cargar()["mostrar_bienvenida"])
-        self.assertEqual(acciones, ["comenzar"])
+        guia.var_mostrar_inicio.set(False)
+        guia._guardar_preferencia()
+        guia.omitir()
+        from core.ui import preparacion
+
+        self.assertFalse(preparacion.mostrar_centro_al_iniciar())
+        self.assertEqual(acciones, ["omitir"])
         self.assertIsNone(mostrar_bienvenida_si_corresponde(self.root))
 
-        # La guía puede reabrirse manualmente aunque se haya desactivado al inicio.
+        # El centro puede reabrirse desde Ayuda aunque no se muestre al inicio.
         guia = abrir_bienvenida(
             self.root, al_omitir=lambda: acciones.append("reabierta")
         )
-        guia.var_no_mostrar.set(False)
+        guia.var_mostrar_inicio.set(True)
         guia.omitir()
-        self.assertTrue(preferencias.cargar()["mostrar_bienvenida"])
-        self.assertEqual(acciones, ["comenzar", "reabierta"])
+        self.assertTrue(preparacion.mostrar_centro_al_iniciar())
+        self.assertEqual(acciones, ["omitir", "reabierta"])
+
+    def test_preparacion_bloquea_menu_y_explorar_calculadora_no_avanza(self):
+        from core.ui import preparacion
+        from core.ui.dashboard import Dashboard
+
+        preparacion.ruta_progreso().unlink()
+        dashboard = Dashboard(self.root)
+        dashboard.abrir_guia()
+        guia = dashboard._bienvenida_dashboard
+        self.assertTrue(guia._modo_preparacion)
+        self.assertEqual(guia._boton_menu.cget("state"), "disabled")
+        self.assertEqual(
+            guia._check_mostrar_inicio.cget("state"), "disabled"
+        )
+        self.assertIn("0/3 módulos completados", guia._pagina.winfo_children()[2].cget("text"))
+        guia._mostrar_modulo("matriz")
+        guia._abrir_modulo("matriz")
+        vista = dashboard.ventana_activa
+        self.assertEqual(preparacion.cantidad_completada(), 0)
+        vista.volver()
+        self.assertEqual(preparacion.cantidad_completada(), 0)
+        self.assertEqual(
+            dashboard._bienvenida_dashboard._modulo[0], "matriz"
+        )
+        dashboard._bienvenida_dashboard.omitir()
+        self.assertIsNotNone(dashboard._bienvenida_dashboard)
+        dashboard._bienvenida_dashboard.destroy()
+        dashboard._bienvenida_dashboard = None
+        dashboard.desregistrar_fuentes()
+
+    def test_preparacion_se_desbloquea_al_completar_el_tercer_recorrido(self):
+        from core.ui import preparacion
+        from core.ui.dashboard import Dashboard
+
+        preparacion.ruta_progreso().unlink()
+        preparacion.registrar_modulo_completado("matriz")
+        preparacion.registrar_modulo_completado("numerica")
+        dashboard = Dashboard(self.root)
+        dashboard.abrir_guia()
+        guia = dashboard._bienvenida_dashboard
+        guia._mostrar_modulo("metodos")
+        guia._operacion_var.set("Método de Bisección")
+        guia._actualizar_boton_tutorial()
+        guia.comenzar()
+        tarjeta = next(
+            item for item in dashboard.tarjetas
+            if item["text"] == "Métodos Numéricos"
+        )
+        tarjeta["button"].invoke()
+        vista = dashboard.ventana_activa
+        vista._selector_ejemplo.set("Ej. 1")
+        vista._selector_ejemplo._command("Ej. 1")
+        dashboard.recorrido_siguiente()
+        panel = vista._paneles["Método de Bisección"]
+        panel.resolver()
+        dashboard.recorrido_siguiente()
+        dashboard.recorrido_siguiente()
+        panel.boton_copiar.invoke()
+        self.assertEqual(preparacion.cantidad_completada(), 2)
+        self.assertEqual(dashboard._recorrido_estado, "zoom")
+        panel.boton_zoom_mas.invoke()
+        self.assertEqual(preparacion.cantidad_completada(), 3)
+        self.assertFalse(preparacion.requiere_preparacion())
+        self.assertEqual(
+            vista.panel_recorrido._botones_fin["menu"].cget("state"),
+            "normal",
+        )
+        vista.panel_recorrido._botones_fin["usar"].invoke()
+        with mock.patch(
+            "core.ui.navegacion.messagebox.askyesno", return_value=True
+        ):
+            vista.volver()
+        dashboard.desregistrar_fuentes()
+
+    def test_anterior_y_salir_en_preparacion_regresan_a_la_ficha(self):
+        from core.ui import preparacion
+        from core.ui.dashboard import Dashboard
+
+        preparacion.ruta_progreso().unlink()
+        dashboard = Dashboard(self.root)
+        dashboard.abrir_guia()
+        guia = dashboard._bienvenida_dashboard
+        guia._mostrar_modulo("matriz")
+        guia._operacion_var.set("Resolver sistema (Método Escalonado)")
+        guia._actualizar_boton_tutorial()
+        guia.comenzar()
+        tarjeta = next(
+            item for item in dashboard.tarjetas
+            if item["text"] == "Operaciones Básicas de Matrices"
+        )
+        tarjeta["button"].invoke()
+        dashboard.recorrido_anterior()
+        self.assertFalse(dashboard._recorrido_activo)
+        self.assertIsNotNone(dashboard._bienvenida_dashboard)
+        self.assertEqual(
+            dashboard._bienvenida_dashboard._modulo[0], "matriz"
+        )
+
+        guia = dashboard._bienvenida_dashboard
+        guia._operacion_var.set("Resolver sistema (Método Escalonado)")
+        guia._actualizar_boton_tutorial()
+        guia.comenzar()
+        tarjeta["button"].invoke()
+        vista = dashboard.ventana_activa
+        dashboard.salir_recorrido()
+        self.assertFalse(dashboard._recorrido_activo)
+        self.assertEqual(self.root.state(), "withdrawn")
+        self.assertEqual(dashboard._ficha_retorno, "matriz")
+        vista.volver()
+        self.assertIsNotNone(dashboard._bienvenida_dashboard)
+        self.assertEqual(
+            dashboard._bienvenida_dashboard._modulo[0], "matriz"
+        )
+        self.assertTrue(preparacion.requiere_preparacion())
+        dashboard._bienvenida_dashboard.destroy()
+        dashboard._bienvenida_dashboard = None
+        dashboard.desregistrar_fuentes()
+
+    def test_ir_a_calculadora_abre_el_modulo_seleccionado(self):
+        from core.ui.dashboard import Dashboard
+
+        dashboard = Dashboard(self.root)
+        dashboard.abrir_matrices = mock.Mock()
+        dashboard.abrir_vectores = mock.Mock()
+        dashboard.iniciar_recorrido = mock.Mock()
+        dashboard.abrir_guia()
+        guia = dashboard._bienvenida_dashboard
+
+        guia._abrir_modulo("matriz")
+
+        dashboard.abrir_matrices.assert_called_once_with()
+        dashboard.abrir_vectores.assert_not_called()
+        dashboard.iniciar_recorrido.assert_not_called()
+        self.assertIsNone(dashboard._bienvenida_dashboard)
+        self.assertEqual(dashboard.contenido.winfo_manager(), "pack")
+        dashboard.desregistrar_fuentes()
+
+    def test_centro_muestra_modulos_uniformes_y_tutorial_pendiente(self):
+        from core.ui.bienvenida import GuiaBienvenida
+        from core.ui.ctk_compat import ctk
+
+        guia = GuiaBienvenida(self.root)
+        self.assertEqual(len(guia._tarjetas), 8)
+        guia._mostrar_modulo("vector")
+        def recorrer(widget):
+            for hijo in widget.winfo_children():
+                yield hijo
+                yield from recorrer(hijo)
+
+        textos = [
+            str(widget.cget("text"))
+            for widget in recorrer(guia._pagina)
+            if isinstance(widget, ctk.CTkLabel)
+        ]
+        self.assertTrue(any("Recorrido guiado pendiente" in texto for texto in textos))
+        self.assertFalse(
+            any(
+                isinstance(widget, ctk.CTkButton)
+                and widget.cget("text") == "Comenzar tutorial"
+                for widget in recorrer(guia._pagina)
+            )
+        )
+        guia.destroy()
+
+    def test_centro_ofrece_solo_recorridos_disponibles_y_no_inicia_otros(self):
+        from core.ui.bienvenida import GuiaBienvenida
+
+        acciones = []
+        for modulo, operacion in (
+            ("matriz", "Resolver sistema (Método Escalonado)"),
+            ("numerica", "Decimal → Binario"),
+        ):
+            guia = GuiaBienvenida(
+                self.root,
+                al_comenzar=lambda *args: acciones.append(args),
+            )
+            guia._mostrar_modulo(modulo)
+            self.assertEqual(
+                tuple(guia._selector_operacion.cget("values")),
+                (operacion,),
+            )
+            guia._operacion_var.set(operacion)
+            guia._actualizar_boton_tutorial()
+            guia._boton_tutorial.invoke()
+            self.assertEqual(acciones[-1], (modulo, operacion))
+
+    def test_centro_selecciona_biseccion_sin_iniciarla_automaticamente(self):
+        from core.ui.bienvenida import GuiaBienvenida
+
+        acciones = []
+        guia = GuiaBienvenida(
+            self.root,
+            al_comenzar=lambda *args: acciones.append(args),
+        )
+        guia._mostrar_modulo("metodos")
+        self.assertEqual(guia._operacion_var.get(), "Selecciona una operación")
+        self.assertEqual(guia._boton_tutorial.cget("state"), "disabled")
+        guia._operacion_var.set("Método de Bisección")
+        guia._actualizar_boton_tutorial()
+        self.assertEqual(guia._boton_tutorial.cget("state"), "normal")
+        self.assertEqual(acciones, [])
+        guia.destroy()
+
+    def test_centro_ajusta_columnas_y_carga_iconos_locales(self):
+        from core.ui.bienvenida import GuiaBienvenida
+
+        guia = GuiaBienvenida(self.root)
+        self.root.geometry("620x700")
+        self.root.update()
+        guia._reorganizar_tarjetas(580)
+        self.assertEqual(guia._columnas, 1)
+        self.assertEqual(len(guia._imagenes), 8)
+        guia.destroy()
+
+    def test_fichas_cargan_capturas_de_los_tres_recorridos(self):
+        from core.ui.bienvenida import GuiaBienvenida
+
+        guia = GuiaBienvenida(self.root)
+        capturas_por_modulo = {
+            "matriz": {"TutoMatrices2.png", "TutoMatrices3.png"},
+            "numerica": {"TutoNumericos2.png", "TutoNumericos3.png"},
+            "metodos": {"TutoIcon2.png"},
+        }
+        for modulo, esperadas in capturas_por_modulo.items():
+            guia._mostrar_modulo(modulo)
+            cargadas = {
+                clave[0]
+                for clave, imagen in guia._imagenes.items()
+                if clave[0] in esperadas and imagen is not None
+            }
+            self.assertEqual(cargadas, esperadas, modulo)
+        guia.destroy()
+
+    def test_centro_cancela_ajuste_pendiente_al_cerrarse(self):
+        from core.ui.bienvenida import GuiaBienvenida
+
+        guia = GuiaBienvenida(self.root)
+        guia._al_redimensionar_scroll(None)
+        pendiente = guia._ajuste_pendiente
+        eventos = self.root.tk.splitlist(self.root.tk.call("after", "info"))
+        self.assertIn(pendiente, eventos)
+
+        guia.destroy()
+
+        eventos = self.root.tk.splitlist(self.root.tk.call("after", "info"))
+        self.assertNotIn(pendiente, eventos)
 
     def test_recorrido_completo_usa_calculo_copia_zoom_y_volver_reales(self):
         from core.ui.dashboard import Dashboard
@@ -544,18 +1061,162 @@ class BienvenidaTests(_ConTk):
         panel.boton_copiar.invoke()
         self.assertEqual(dashboard._recorrido_estado, "zoom")
         panel.controles_zoom.boton_mas.invoke()
-        self.assertEqual(dashboard._recorrido_estado, "volver")
-
-        vista._barra_navegacion.boton_volver.invoke()
+        self.assertEqual(dashboard._recorrido_estado, "fin")
         self.assertFalse(dashboard._recorrido_activo)
+        self.assertEqual(
+            vista.panel_recorrido.titulo.cget("text"),
+            "¿Qué quieres hacer ahora?",
+        )
+        salida_antes = panel.texto_salida.get("1.0", "end-1c")
+        vista.panel_recorrido._botones_fin["usar"].invoke()
+        self.assertIs(dashboard.ventana_activa, vista)
+        self.assertIsNone(vista.panel_recorrido)
+        self.assertEqual(panel.texto_salida.get("1.0", "end-1c"), salida_antes)
+        with mock.patch(
+            "core.ui.navegacion.messagebox.askyesno", return_value=True
+        ):
+            vista.volver()
         self.assertIsNone(dashboard.ventana_activa)
         self.assertEqual(self.root.state(), "normal")
-        self.assertEqual(
-            dashboard._recorrido_panel.titulo.cget("text"),
-            "Ya conoces el flujo",
-        )
         dashboard.salir_recorrido()
         self.assertIsNone(dashboard._recorrido_panel)
+        dashboard.desregistrar_fuentes()
+
+    def test_recorrido_matrices_usa_la_vista_y_solucion_reales(self):
+        from core.ui import preparacion
+        from core.ui.dashboard import Dashboard
+
+        preparacion.ruta_progreso().unlink()
+        dashboard = Dashboard(self.root)
+        dashboard.abrir_guia()
+        guia = dashboard._bienvenida_dashboard
+        guia._mostrar_modulo("matriz")
+        guia._operacion_var.set("Resolver sistema (Método Escalonado)")
+        guia._actualizar_boton_tutorial()
+        guia.comenzar()
+        tarjeta = next(
+            item for item in dashboard.tarjetas
+            if item["text"] == "Operaciones Básicas de Matrices"
+        )
+        tarjeta["button"].invoke()
+        vista = dashboard.ventana_activa
+        self.assertEqual(dashboard._recorrido_estado, "ejemplo")
+        vista._barra_navegacion.boton_cargar_ejemplo.invoke()
+        self.assertEqual(dashboard._recorrido_estado, "campos")
+        dashboard.recorrido_siguiente()
+        self.assertEqual(dashboard._recorrido_estado, "calcular")
+
+        vista.matriz_entries[0][0].delete(0, "end")
+        vista.matriz_entries[0][0].insert(0, "inválido")
+        vista.accion_resolver()
+        self.assertEqual(dashboard._recorrido_estado, "calcular")
+
+        with mock.patch(
+            "core.ui.navegacion.messagebox.askyesno", return_value=True
+        ):
+            vista._barra_navegacion.boton_cargar_ejemplo.invoke()
+        self.assertEqual(dashboard._recorrido_estado, "campos")
+        dashboard.recorrido_siguiente()
+        vista.accion_resolver()
+        self.assertEqual(dashboard._recorrido_estado, "resultado")
+        salida = vista.txt_resultados.get("1.0", "end-1c")
+        self.assertIn("x1 = 2", salida)
+        self.assertIn("x2 = 3", salida)
+        self.assertIn("x3 = -1", salida)
+
+        dashboard.recorrido_siguiente()
+        self.assertEqual(dashboard._recorrido_estado, "copiar")
+        vista.contenedor_resultados.barra.boton_copiar.invoke()
+        self.assertEqual(dashboard._recorrido_estado, "zoom")
+        vista.controles_zoom.boton_mas.invoke()
+        self.assertEqual(dashboard._recorrido_estado, "fin")
+        self.assertEqual(preparacion.cantidad_completada(), 1)
+        self.assertEqual(
+            vista.panel_recorrido._botones_fin["menu"].cget("state"),
+            "disabled",
+        )
+        self.assertIn(
+            "Completa recorridos de tres módulos",
+            vista.panel_recorrido.descripcion.cget("text"),
+        )
+        vista.panel_recorrido._botones_fin["usar"].invoke()
+        self.assertIsNone(vista.panel_recorrido)
+        self.assertEqual(vista.txt_resultados.get("1.0", "end-1c"), salida)
+        with mock.patch(
+            "core.ui.navegacion.messagebox.askyesno", return_value=True
+        ):
+            vista.volver()
+        self.assertEqual(preparacion.cantidad_completada(), 1)
+        self.assertEqual(
+            dashboard._bienvenida_dashboard._modulo[0], "matriz"
+        )
+        dashboard._bienvenida_dashboard.destroy()
+        dashboard._bienvenida_dashboard = None
+        dashboard.desregistrar_fuentes()
+
+    def test_recorrido_numerico_usa_la_conversion_y_salida_reales(self):
+        from core.ui.dashboard import Dashboard
+
+        dashboard = Dashboard(self.root)
+        dashboard._comenzar_tutorial_desde_centro(
+            "numerica", "Decimal → Binario"
+        )
+        tarjeta = next(
+            item for item in dashboard.tarjetas
+            if item["text"] == "Sistemas numéricos"
+        )
+        tarjeta["button"].invoke()
+        vista = dashboard.ventana_activa
+        self.assertEqual(dashboard._recorrido_estado, "ejemplo")
+        vista._barra_navegacion.boton_cargar_ejemplo.invoke()
+        self.assertEqual(dashboard._recorrido_estado, "campos")
+        dashboard.recorrido_siguiente()
+        self.assertEqual(dashboard._recorrido_estado, "calcular")
+
+        vista.entry_decimal.delete(0, "end")
+        vista.entry_decimal.insert(0, "inválido")
+        vista.ejecutar_decimal_a_base()
+        self.assertEqual(dashboard._recorrido_estado, "calcular")
+
+        with mock.patch(
+            "core.ui.navegacion.messagebox.askyesno", return_value=True
+        ):
+            vista._barra_navegacion.boton_cargar_ejemplo.invoke()
+        self.assertEqual(dashboard._recorrido_estado, "campos")
+        dashboard.recorrido_siguiente()
+        vista.ejecutar_decimal_a_base()
+        self.assertEqual(dashboard._recorrido_estado, "resultado")
+        salida = vista.texto_resultado.get("1.0", "end-1c")
+        self.assertIn("101101.11", salida)
+
+        dashboard.recorrido_siguiente()
+        vista.contenedor_resultado.barra.boton_copiar.invoke()
+        self.assertEqual(dashboard._recorrido_estado, "zoom")
+        vista.controles_zoom.boton_mas.invoke()
+        self.assertEqual(dashboard._recorrido_estado, "fin")
+        vista.panel_recorrido._botones_fin["usar"].invoke()
+        self.assertIsNone(vista.panel_recorrido)
+        self.assertEqual(vista.texto_resultado.get("1.0", "end-1c"), salida)
+        with mock.patch(
+            "core.ui.navegacion.messagebox.askyesno", return_value=True
+        ):
+            vista.volver()
+        dashboard.desregistrar_fuentes()
+
+    def test_calculadora_abierta_desde_ficha_regresa_a_esa_ficha(self):
+        from core.ui.dashboard import Dashboard
+
+        dashboard = Dashboard(self.root)
+        dashboard.abrir_guia()
+        dashboard._bienvenida_dashboard._mostrar_modulo("matriz")
+        dashboard._bienvenida_dashboard._abrir_modulo("matriz")
+        vista = dashboard.ventana_activa
+        vista.volver()
+        self.assertIsNotNone(dashboard._bienvenida_dashboard)
+        self.assertEqual(
+            dashboard._bienvenida_dashboard._modulo[0], "matriz"
+        )
+        dashboard._bienvenida_dashboard.omitir()
         dashboard.desregistrar_fuentes()
 
     def test_ayuda_reabre_la_bienvenida_integrada_y_permite_omitir(self):
@@ -575,7 +1236,11 @@ class BienvenidaTests(_ConTk):
         self.assertFalse(dashboard._recorrido_activo)
 
         dashboard.abrir_guia()
-        dashboard._bienvenida_dashboard.comenzar()
+        centro = dashboard._bienvenida_dashboard
+        centro._mostrar_modulo("metodos")
+        centro._operacion_var.set("Método de Bisección")
+        centro._actualizar_boton_tutorial()
+        centro.comenzar()
         self.assertTrue(dashboard._recorrido_activo)
         dashboard.volver_al_inicio()
         volver.assert_not_called()

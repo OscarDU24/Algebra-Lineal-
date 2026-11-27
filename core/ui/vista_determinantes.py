@@ -11,6 +11,7 @@ from core.ui.navegacion import (
     rellenar,
 )
 from core.determinantes import operaciones_determinantes as op_det
+from core.lineal.solucion import invertir_matriz_gauss_jordan, multiplicar_matrices
 from core.ui.tema import (
     FONDO_CALCULADORA,
     TEXTO_CLARO,
@@ -266,6 +267,30 @@ class VistaDeterminantes(ctk.CTkToplevel):
                 texto = op_det.determinante_lu_a_string(matriz, formato)
             else:
                 texto = op_det.determinante_directo_a_string(matriz, formato)
+            determinante = op_det.determinante_lu_valor(matriz)
+            if determinante == 0:
+                texto += (
+                    "\n\nMATRIZ INVERSA:\n"
+                    "A es singular porque det(A) = 0; no existe A⁻¹."
+                )
+            else:
+                inversa = invertir_matriz_gauss_jordan(matriz)
+                producto = multiplicar_matrices(matriz, inversa)
+                identidad = [
+                    [int(fila == columna) for columna in range(len(matriz))]
+                    for fila in range(len(matriz))
+                ]
+                texto += (
+                    "\n\nMATRIZ INVERSA A⁻¹:\n"
+                    + op_det.matriz_a_string(inversa, formato)
+                    + "\n\nCOMPROBACIÓN A · A⁻¹ = I:\n"
+                    + op_det.matriz_a_string(producto, formato)
+                    + (
+                        "\nLa comprobación coincide con la matriz identidad."
+                        if producto == identidad
+                        else "\nERROR: el producto no coincide con la matriz identidad."
+                    )
+                )
             self.mostrar_resultado(texto)
         except ValueError as error:
             self.mostrar_resultado(f"ERROR: {error}")

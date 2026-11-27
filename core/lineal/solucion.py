@@ -212,6 +212,14 @@ def enrutar_resolucion_matricial(
                 formatear=formatear,
             )
 
+    solucion_parametrica = None
+    if clasificacion == "Sistema Consistente Indeterminado":
+        solucion_parametrica = extraer_solucion_parametrica(
+            matriz_resultado,
+            len(matriz_A[0]),
+            pivotes,
+        )
+
     return {
         "modo": "sistema",
         "matriz_aumentada": matriz_aumentada,
@@ -220,6 +228,7 @@ def enrutar_resolucion_matricial(
         "pivotes": pivotes,
         "clasificacion": clasificacion,
         "solucion": solucion,
+        "solucion_parametrica": solucion_parametrica,
         "pasos_despeje": pasos_despeje,
         "formato_fracciones": bool(formato_fracciones),
     }
@@ -299,3 +308,51 @@ def sustitucion_hacia_atras_detallada(matriz_ref, n, formatear=None):
 def extraer_solucion_rref(matriz_rref, n):
     """Para el resultado de Gauss-Jordan: la solucion queda directa en la ultima columna."""
     return [matriz_rref[i][n] for i in range(n)]
+
+
+def extraer_solucion_parametrica(matriz_rref, n, columnas_pivote):
+    """Expresa cada variable como función de las variables libres de una RREF."""
+    if n <= 0 or any(
+        len(fila) != n + 1 for fila in matriz_rref
+    ):
+        raise ValueError(
+            "La RREF debe tener una columna de términos independientes "
+            "además de las variables."
+        )
+    if len(set(columnas_pivote)) != len(columnas_pivote) or any(
+        columna < 0 or columna >= n for columna in columnas_pivote
+    ):
+        raise ValueError("Las columnas pivote no son válidas.")
+    if len(columnas_pivote) > len(matriz_rref):
+        raise ValueError("La cantidad de pivotes excede las filas de la RREF.")
+
+    pivote_por_columna = {
+        columna: fila for fila, columna in enumerate(columnas_pivote)
+    }
+    libres = [columna for columna in range(n) if columna not in pivote_por_columna]
+    componentes = []
+    for columna in range(n):
+        if columna in libres:
+            coeficientes = {
+                parametro: 1 if parametro == columna else 0
+                for parametro in libres
+            }
+            componentes.append(
+                {"constante": 0, "coeficientes": coeficientes}
+            )
+            continue
+
+        fila = matriz_rref[pivote_por_columna[columna]]
+        componentes.append(
+            {
+                "constante": fila[-1],
+                "coeficientes": {
+                    parametro: -fila[parametro]
+                    for parametro in libres
+                },
+            }
+        )
+    return {
+        "variables_libres": libres,
+        "componentes": componentes,
+    }

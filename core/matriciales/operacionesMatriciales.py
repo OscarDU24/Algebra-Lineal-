@@ -47,6 +47,33 @@ def dimensiones_matriz(matriz):
     return filas, columnas
 
 
+def combinar_matrices_elemento_a_elemento(matrices, coeficientes):
+    """Suma combinaciones de matrices rectangulares de igual dimensión."""
+    if not matrices or len(matrices) != len(coeficientes):
+        raise ValueError(
+            "Debe proporcionarse un coeficiente por cada matriz."
+        )
+    if any(not verificar_matriz(matriz) for matriz in matrices):
+        raise ValueError("Todas las matrices deben ser rectangulares y no vacías.")
+
+    filas, columnas = dimensiones_matriz(matrices[0])
+    if any(dimensiones_matriz(matriz) != (filas, columnas) for matriz in matrices):
+        raise ValueError(
+            "Las matrices deben tener las mismas dimensiones para sumarse o restarse."
+        )
+
+    return [
+        [
+            sum(
+                coeficientes[indice] * matrices[indice][fila][columna]
+                for indice in range(len(matrices))
+            )
+            for columna in range(columnas)
+        ]
+        for fila in range(filas)
+    ]
+
+
 # ============================================================
 # VERIFICAR MATRIZ Y VECTOR
 # ============================================================

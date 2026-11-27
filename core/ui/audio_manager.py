@@ -40,6 +40,7 @@ class AudioManager:
         self._ultimo_hover = 0.0
         self._ultimo_control_hover = None
         self._hover_pendiente = None
+        self._raiz_sonidos = None
 
         try:
             import pygame
@@ -184,6 +185,7 @@ class AudioManager:
 
     def instalar_sonidos_interfaz(self, raiz):
         """Inyecta los sonidos globalmente en la ventana sin romper los comandos existentes."""
+        self._raiz_sonidos = raiz
         def programar_actualizacion_hover(_event):
             if self._hover_pendiente is not None:
                 raiz.after_cancel(self._hover_pendiente)
@@ -219,6 +221,13 @@ class AudioManager:
 
     def cerrar(self):
         """Apaga el mezclador de sonido de manera limpia al salir del programa."""
+        if self._hover_pendiente is not None:
+            try:
+                if self._raiz_sonidos is not None:
+                    self._raiz_sonidos.after_cancel(self._hover_pendiente)
+            except (AttributeError, tk.TclError):
+                pass
+            self._hover_pendiente = None
         self.detener_musica_lobby()
         if self.disponible:
             try:

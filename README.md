@@ -78,6 +78,24 @@ Los modulos disponibles son:
   Secante) y Análisis de Errores. Se describen en
   [docs/ExpoNoviembre3del2026.md](docs/ExpoNoviembre3del2026.md).
 
+### Ejercicios nuevos del banco académico
+
+- **Métodos numéricos:** ejercicios 40–49 y dos adicionales sin número, con el método sugerido y los valores
+  iniciales cargables desde el selector. El ejercicio 46 usa `a = 0`, raíz exacta
+  en un extremo, para que Regula Falsi reconozca correctamente la raíz cero.
+- **Sistemas:** ejercicios 11 y 50–54. La salida clasifica los sistemas y, en los
+  compatibles indeterminados, muestra las variables libres y la solución
+  paramétrica.
+- **Operaciones con matrices:** ejercicios 55–59, con suma y resta elemento a
+  elemento para matrices rectangulares.
+- **Independencia lineal:** ejercicios 60–64, con rango, pasos de Gauss-Jordan,
+  solución paramétrica de los coeficientes y verificación de las relaciones de
+  dependencia.
+- **Matrices particionadas:** suma, resta, combinaciones lineales y productos
+  encadenados de 2 a 10 matrices, además de la inversa triangular por bloques.
+- **Determinantes:** para matrices invertibles también muestra la matriz inversa
+  y comprueba que su producto con A es la identidad.
+
 ### Resultados exactos y aproximaciones
 
 - **Matrices individuales, Sistemas y Determinantes** trabajan con
@@ -144,13 +162,37 @@ consola. Ninguno de los dos recalcula ni cambia el zoom.
 
 ### Bienvenida y preferencias
 
-- Después de la portada, la bienvenida aparece integrada en la ventana principal.
-  Permite comenzar un recorrido práctico o ir directamente al Dashboard, y conserva
-  la preferencia «No mostrar al iniciar».
-- El recorrido opcional usa la herramienta real de Bisección con el Ej. 1. Señala la
-  tarjeta, el selector de ejemplos, los campos, el cálculo y la salida, y permite
-  probar Copiar, zoom y Volver. No reemplaza la ayuda específica de los demás módulos.
-- Se puede abrir de nuevo desde **Ayuda › Guía de bienvenida** en el Dashboard.
+- Después de la portada, **Aprende a usar HeyAlgb** aparece en la ventana principal
+  con tarjetas para los módulos y acceso al Dashboard o a cada calculadora. La
+  preferencia «Mostrar esta pantalla al iniciar» no impide abrirla desde
+  **Ayuda › Aprende a usar HeyAlgb**.
+- La presentación de cada módulo resume para qué sirve, qué datos necesita, un
+  ejemplo y cómo interpretar la salida. Los recorridos disponibles se seleccionan
+  explícitamente:
+  - **Matrices:** carga el sistema 3×3 existente, usa Método Escalonado y guía la
+    interpretación de la solución `(2, 3, -1)`.
+  - **Sistemas Numéricos:** convierte `45.75` de decimal a binario y explica
+    `101101.11`.
+  - **Métodos Numéricos:** Bisección con el Ej. 1 existente.
+- Los tres recorridos usan las vistas y motores reales, e incluyen carga de ejemplo,
+  ejecución, lectura, copia y zoom. La finalización se registra solo al completar el
+  recorrido; repetir un módulo no aumenta el progreso.
+- En una instalación sin tres módulos completados, la preparación inicial muestra
+  el progreso y mantiene bloqueado el acceso al Dashboard. Se puede explorar una
+  calculadora sin completar un recorrido; al volver, se conserva la ficha de origen.
+  El progreso y la preferencia de inicio están en
+  `%APPDATA%\\HeyAlgb\\preparacion.json`, separados de las preferencias generales.
+  Al completar los tres módulos se habilitan el Dashboard y «Mostrar esta pantalla
+  al iniciar».
+- Los demás módulos muestran «Recorrido guiado pendiente» y no prometen una
+  demostración disponible.
+- El centro y la ayuda seleccionan iconos claros u oscuros desde
+  `core/ui/recursos_imagenes.py`; las variantes oscuras conservan los originales,
+  el acento rojo y la transparencia. Las fichas de Matrices, Sistemas Numéricos y
+  Bisección incluyen recortes de controles y ejemplos; si una captura falta, el
+  texto de la ficha sigue disponible.
+- Los iconos y capturas se cargan desde `core/assets`; en paquetes PyInstaller
+  deben incluirse como datos bajo `core/assets` para resolverse desde `sys._MEIPASS`.
 - En el Dashboard, «Música de fondo» y «Efectos de sonido» activan o silencian el audio
   de forma independiente.
 - La portada permite ajustar por separado el volumen de la música (50 % inicial) y

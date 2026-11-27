@@ -38,6 +38,48 @@ class OperacionesMatricesParticionadasTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "mismas dimensiones"):
             particiones.suma_bloques(a, b)
 
+    def test_resta_de_bloques(self):
+        a = particiones.particionar_matriz([[5, 6], [7, 8]], 1, 1)
+        b = particiones.particionar_matriz([[1, 2], [3, 4]], 1, 1)
+
+        resultado = particiones.resta_bloques(a, b)
+
+        self.assertEqual(
+            particiones.reensamblar_bloques(resultado),
+            [[4, 4], [4, 4]],
+        )
+
+    def test_combinacion_lineal_de_tres_matrices_y_validaciones(self):
+        matrices = [
+            particiones.particionar_matriz([[1, 2], [3, 4]], 1, 1),
+            particiones.particionar_matriz([[5, 6], [7, 8]], 1, 1),
+            particiones.particionar_matriz([[2, 1], [0, -1]], 1, 1),
+        ]
+
+        resultado = particiones.combinacion_lineal_bloques(
+            matrices, [Fraction(1, 2), -1, 2]
+        )
+
+        self.assertEqual(
+            particiones.reensamblar_bloques(resultado),
+            [
+                [Fraction(-1, 2), -3],
+                [Fraction(-11, 2), -8],
+            ],
+        )
+        with self.assertRaisesRegex(ValueError, "un coeficiente"):
+            particiones.combinacion_lineal_bloques(matrices, [1, 1])
+        with self.assertRaisesRegex(ValueError, "mismas dimensiones"):
+            particiones.combinacion_lineal_bloques(
+                [
+                    matrices[0],
+                    particiones.particionar_matriz(
+                        [[1, 2, 3], [4, 5, 6]], 1, 1
+                    ),
+                ],
+                [1, 1],
+            )
+
     def test_multiplicacion_por_bloques(self):
         a = particiones.particionar_matriz([[1, 2, 3], [4, 5, 6]], 1, 1)
         b = particiones.particionar_matriz([[7, 8], [9, 10], [11, 12]], 1, 1)

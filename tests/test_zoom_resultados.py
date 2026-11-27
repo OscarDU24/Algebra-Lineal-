@@ -28,8 +28,10 @@ class ZoomResultadosTests(unittest.TestCase):
             self.root, tamano=11
         )
         self.contenedor.pack(fill="both", expand=True)
+        self.root.geometry("500x300")
+        self.root.update()
         self.texto = self.textbox._textbox
-        self.controles = self.contenedor.winfo_children()[0].winfo_children()[-1]
+        self.controles = self.contenedor.controles_zoom
 
     def tearDown(self):
         self.contenedor.destroy()
@@ -142,6 +144,18 @@ class ZoomResultadosTests(unittest.TestCase):
                 self.assertEqual(self.root.bind_all(secuencia), "")
         otra = ctk.CTkEntry(self.root)
         self.assertNotIn("<Control-MouseWheel>", otra._entry.bind())
+
+    def test_barra_apila_controles_en_ancho_reducido(self):
+        self.assertEqual(self.contenedor.barra.disposicion, "apilada")
+        self.root.geometry("1366x768")
+        self.root.update()
+        self.assertEqual(self.contenedor.barra.disposicion, "horizontal")
+        self.assertGreater(self.controles.winfo_width(), 0)
+        self.assertLessEqual(
+            self.contenedor.controles_zoom.winfo_x()
+            + self.contenedor.controles_zoom.winfo_width(),
+            self.contenedor.controles_zoom.master.winfo_width(),
+        )
 
 
 if __name__ == "__main__":

@@ -81,6 +81,89 @@ class VistaMetodosNumericos(ctk.CTkToplevel):
             "funcion": "x**2 - 5*sin(x)",
             "datos": {"a": "2", "b": "3"},
         },
+        "Ej. 40": {
+            "operacion": "Método de Bisección",
+            "metodo_sugerido": "Bisección o falsa posición",
+            "funcion": "ln(x) + sin(x) - 1.2",
+            "datos": {"a": "1", "b": "2"},
+        },
+        "Ej. 41": {
+            "operacion": "Métodos Abiertos",
+            "metodo_sugerido": "secante",
+            "metodo": "secante",
+            "funcion": "exp(-x) + cos(x) - 0.5",
+            "datos": {"x0": "0", "x1": "1"},
+        },
+        "Ej. 42": {
+            "operacion": "Métodos Abiertos",
+            "metodo_sugerido": "Newton-Raphson",
+            "metodo": "newton",
+            "funcion": "x**2 - 3*sin(x) - ln(x + 2)",
+            "datos": {"x0": "-1"},
+        },
+        "Ej. 43": {
+            "operacion": "Método de Bisección",
+            "metodo_sugerido": "Bisección o falsa posición",
+            "funcion": "exp(x/2) + sin(2*x) - 3",
+            "datos": {"a": "2.6", "b": "2.7"},
+        },
+        "Ej. 44": {
+            "operacion": "Métodos Abiertos",
+            "metodo_sugerido": "secante",
+            "metodo": "secante",
+            "funcion": "ln(x + 3) + cos(x) - x/2",
+            "datos": {"x0": "1", "x1": "2"},
+        },
+        "Ej. 45": {
+            "operacion": "Método de Bisección",
+            "metodo_sugerido": "Bisección",
+            "funcion": "sin(x)/ln(x) - 1",
+            "datos": {"a": "2", "b": "3"},
+            "nota_dominio": "x > 0 y x != 1",
+        },
+        "Ej. 46": {
+            "operacion": "Método Regula Falsi",
+            "metodo_sugerido": "Falsa posición",
+            "funcion": "(2*x)/(3*(x - 3))",
+            "datos": {"a": "0", "b": "1"},
+            "nota_dominio": "x != 3",
+        },
+        "Ej. 47": {
+            "operacion": "Métodos Abiertos",
+            "metodo_sugerido": "Newton-Raphson",
+            "metodo": "newton",
+            "funcion": "exp(1/x) + (2*x)/tan(x) - 2",
+            "datos": {"x0": "1"},
+            "nota_dominio": "x != 0 y tan(x) != 0",
+        },
+        "Ej. 48": {
+            "operacion": "Método de Bisección",
+            "metodo_sugerido": "Bisección",
+            "funcion": "ln(x + 1)/(x**2 - 4) + 0.1",
+            "datos": {"a": "0", "b": "1"},
+            "nota_dominio": "x > -1 y x != 2",
+        },
+        "Ej. 49": {
+            "operacion": "Método de Bisección",
+            "metodo_sugerido": "Bisección",
+            "funcion": "(x + 4)/(x - 1)",
+            "datos": {"a": "-5", "b": "-3"},
+            "nota_dominio": "x != 1",
+        },
+        "Adic. radical (sin número)": {
+            "operacion": "Método de Bisección",
+            "metodo_sugerido": "Bisección",
+            "funcion": "sqrt((2*x**3)/(x - 3))",
+            "datos": {"a": "-1", "b": "0"},
+            "nota_dominio": "2*x**3/(x - 3) >= 0 y x != 3",
+        },
+        "Adic. exp-trig (sin número)": {
+            "operacion": "Método de Bisección",
+            "metodo_sugerido": "Bisección",
+            "funcion": "exp(1/x) + (2*x)/tan(x)",
+            "datos": {"a": "1.6", "b": "2.5"},
+            "nota_dominio": "x != 0 y tan(x) != 0",
+        },
     }
 
     OPERACIONES = (
@@ -157,35 +240,52 @@ class VistaMetodosNumericos(ctk.CTkToplevel):
             return False
 
         operacion = ejemplo["operacion"]
+        metodo = ejemplo.get("metodo", "newton")
         panel = self._paneles.get(operacion)
-        tolerancia = "1e-6"
+        tolerancia = ejemplo.get(
+            "tolerancia",
+            "0.000001" if operacion == "Método Regula Falsi" else "1e-6",
+        )
         reemplazo_tutorial_nuevo = (
             self._recorrido is not None and not self._ejemplo_guiado_cargado
         )
         if panel is not None and not reemplazo_tutorial_nuevo:
-            if operacion == "Método de Bisección":
+            if operacion in {"Método de Bisección", "Método Regula Falsi"}:
                 claves = ("a", "b", "tolerancia")
                 valores_actuales = [
                     panel.funcion_var.get(),
-                    *[panel.entradas[clave].get() for clave in claves],
+                    *(
+                        panel.entradas[clave].get()
+                        for clave in claves
+                        if clave in panel.entradas
+                    ),
                 ]
                 valores_ejemplo = [
                     ejemplo["funcion"],
-                    ejemplo["datos"]["a"],
-                    ejemplo["datos"]["b"],
+                    ejemplo["datos"].get("a", ""),
+                    ejemplo["datos"].get("b", ""),
                     tolerancia,
                 ]
             else:
                 valores_actuales = [
                     panel.funcion_var.get(),
                     panel.metodo_var.get(),
-                    panel.entradas["x0"].get(),
+                    *(
+                        panel.entradas[clave].get()
+                        for clave in ("x0", "x1")
+                        if clave in panel.entradas
+                    ),
                     panel.entradas["tolerancia"].get(),
                 ]
                 valores_ejemplo = [
                     ejemplo["funcion"],
-                    "newton",
-                    ejemplo["datos"]["x0"],
+                    metodo,
+                    ejemplo["datos"].get("x0", ""),
+                    *(
+                        [ejemplo["datos"]["x1"]]
+                        if "x1" in ejemplo["datos"]
+                        else []
+                    ),
                     tolerancia,
                 ]
             if not confirmar_reemplazo(self, valores_actuales, valores_ejemplo):
@@ -194,18 +294,30 @@ class VistaMetodosNumericos(ctk.CTkToplevel):
         self.cambiar_operacion(operacion)
         panel = self._paneles[operacion]
         panel.funcion_var.set(ejemplo["funcion"])
-        if operacion == "Método de Bisección":
+        if operacion in {"Método de Bisección", "Método Regula Falsi"}:
             for clave, valor in ejemplo["datos"].items():
                 escribir_campo(panel.entradas[clave], valor)
             escribir_campo(panel.entradas["tolerancia"], tolerancia)
         else:
-            panel.metodo_var.set("newton")
+            panel.metodo_var.set(metodo)
             panel._cambiar_metodo()
-            escribir_campo(panel.entradas["x0"], ejemplo["datos"]["x0"])
+            for clave, valor in ejemplo["datos"].items():
+                escribir_campo(panel.entradas[clave], valor)
             escribir_campo(panel.entradas["tolerancia"], tolerancia)
+        accion = (
+            "Biseccionar"
+            if operacion == "Método de Bisección"
+            else "Resolver"
+        )
         panel._mostrar(
-            f"{nombre} cargado. Revise los datos y pulse «Resolver» para "
-            "iniciar el método."
+            f"{nombre} cargado. Método sugerido: "
+            f"{ejemplo.get('metodo_sugerido', operacion)}. "
+            f"Revise los datos y pulse «{accion}» para iniciar el método."
+            + (
+                f" Restricciones del dominio: {ejemplo['nota_dominio']}."
+                if "nota_dominio" in ejemplo
+                else ""
+            )
         )
         if self._recorrido is not None:
             self._ejemplo_guiado_cargado = True
@@ -226,6 +338,7 @@ class VistaMetodosNumericos(ctk.CTkToplevel):
             selector,
             values=list(self.OPERACIONES),
             command=self.cambiar_operacion,
+            width=300,
             **estilo_menu_desplegable(),
         )
         self.menu_operacion.pack(side="left", padx=8, pady=8)
@@ -237,9 +350,9 @@ class VistaMetodosNumericos(ctk.CTkToplevel):
 
             self.panel_recorrido = PanelRecorrido(
                 self.area_contenido,
-                anterior=self._recorrido.recorrido_anterior,
-                salir=self._recorrido.salir_recorrido,
-                siguiente=self._recorrido.recorrido_siguiente,
+                anterior=self._recorrido.anterior,
+                salir=self._recorrido.salir,
+                siguiente=self._recorrido.siguiente,
             )
             self.panel_recorrido.pack(
                 side="right", fill="y", padx=(0, 12), pady=(8, 12)
@@ -256,12 +369,13 @@ class VistaMetodosNumericos(ctk.CTkToplevel):
         panel._al_resolver_completado = self._validar_resultado_recorrido
         panel._al_copiar_completado = self._recorrido.copia_completada
         panel._al_zoom_cambiado = self._recorrido.zoom_cambiado
-        self._recorrido.vista_recorrido_abierta(self)
+        self._recorrido.vista_abierta(self)
 
-    def desactivar_recorrido(self):
-        """Retira las restricciones y resaltados si el usuario sale del tutorial."""
+    def desactivar_recorrido(self, mostrar_fin=False):
+        """Retira restricciones y resaltados, conservando el panel si se finaliza."""
         if self._recorrido is None:
             return
+        controlador = self._recorrido
         self._recorrido = None
         self._limpiar_resaltados()
         self.menu_operacion.configure(state="normal")
@@ -288,6 +402,23 @@ class VistaMetodosNumericos(ctk.CTkToplevel):
             state="disabled" if nivel <= 50 else "normal"
         )
         panel.controles_zoom.boton_nivel.configure(state="normal")
+        if self.panel_recorrido is not None:
+            if mostrar_fin:
+                self.panel_recorrido.mostrar_fin(
+                    usar=controlador.usar_herramienta,
+                    otro=controlador.elegir_otro_tutorial,
+                    menu=controlador.ir_al_menu,
+                )
+            else:
+                self.panel_recorrido.destroy()
+                self.panel_recorrido = None
+
+    def terminar_recorrido(self, usar, otro, menu):
+        self.desactivar_recorrido(mostrar_fin=True)
+        if self.panel_recorrido is not None:
+            self.panel_recorrido.mostrar_fin(usar=usar, otro=otro, menu=menu)
+
+    def cerrar_panel_fin_recorrido(self):
         if self.panel_recorrido is not None:
             self.panel_recorrido.destroy()
             self.panel_recorrido = None
@@ -373,6 +504,7 @@ class VistaMetodosNumericos(ctk.CTkToplevel):
             self._barra_navegacion.selector_ejemplo.configure(state="normal")
             return
         self._recorrido.calculo_completado(resultado)
+        self._guardia_cambios.marcar_modificada()
 
     def _resaltar_selector(self, activo):
         selector = self._barra_navegacion.selector_ejemplo

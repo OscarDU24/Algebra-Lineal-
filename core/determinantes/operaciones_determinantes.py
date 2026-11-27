@@ -55,6 +55,11 @@ def _matriz_a_string(matriz, formato):
     )
 
 
+def matriz_a_string(matriz, formato="Decimales"):
+    """Formatea una matriz cuadrada conservando la exactitud de sus fracciones."""
+    return _matriz_a_string(_validar_matriz(matriz), formato)
+
+
 def _expandir_cofactores_detallado(
     matriz, filas_origen, columnas_origen, formato, nivel=0, nombre_matriz="M"
 ):

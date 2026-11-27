@@ -5,8 +5,8 @@ import tkinter as tk
 from PIL import Image, ImageTk
 
 from core.ui import preferencias
+from core.ui import preparacion
 from core.ui.audio_manager import AudioManager
-from core.ui.bienvenida import mostrar_bienvenida_si_corresponde
 from core.ui.dashboard import Dashboard
 from core.ui.vista_inicio import VistaInicio
 
@@ -61,23 +61,16 @@ def main():
     root.audio_manager = audio
     audio.instalar_sonidos_interfaz(root)
     dashboard = {"vista": None}
-    bienvenida_mostrada = {"valor": False}
 
-    def mostrar_dashboard(iniciar_recorrido=False):
+    def mostrar_dashboard():
         dashboard["vista"] = Dashboard(root, audio, al_volver_inicio=mostrar_portada)
-        if iniciar_recorrido:
-            dashboard["vista"].iniciar_recorrido()
+        if (
+            preparacion.requiere_preparacion()
+            or preparacion.mostrar_centro_al_iniciar()
+        ):
+            dashboard["vista"].abrir_guia()
 
     def iniciar_dashboard():
-        if not bienvenida_mostrada["valor"]:
-            bienvenida_mostrada["valor"] = True
-            guia = mostrar_bienvenida_si_corresponde(
-                root,
-                al_comenzar=lambda: mostrar_dashboard(iniciar_recorrido=True),
-                al_omitir=mostrar_dashboard,
-            )
-            if guia is not None:
-                return
         mostrar_dashboard()
 
     def mostrar_portada():
