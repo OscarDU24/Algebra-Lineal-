@@ -706,14 +706,12 @@ class BancoLinealTests(_ConTk):
 class SmallScreenLayoutTests(_ConTk):
     def test_terminales_quedan_visibles_a_1366x768(self):
         from core.ui.navegacion import ajustar_a_contenido
-        from core.ui.particiones_gui import VistaParticiones
         from core.ui.vista_matricial import VistaMatricial
         from core.ui.vista_matriz import VistaMatriz
 
         casos = (
             (VistaMatricial, lambda vista: vista.texto_resultado),
             (VistaMatriz, lambda vista: vista.txt_resultados),
-            (VistaParticiones, lambda vista: vista.texto_resultado),
         )
         for clase, obtener_terminal in casos:
             with self.subTest(vista=clase.__name__):
@@ -754,6 +752,64 @@ class SmallScreenLayoutTests(_ConTk):
                 self.assertGreaterEqual(terminal.winfo_height(), 60)
                 self.assertTrue(terminal.master.controles_zoom.winfo_ismapped())
                 vista.destroy()
+
+    def test_particionadas_desplaza_todo_el_contenido_sin_mover_navegacion(self):
+        from core.ui.navegacion import ajustar_a_contenido
+        from core.ui.particiones_gui import VistaParticiones
+
+        vista = VistaParticiones(self.root)
+        vista.geometry("1120x850+-4000+-4000")
+        vista.deiconify()
+        vista.update()
+        with (
+            mock.patch.object(vista, "winfo_screenwidth", return_value=1366),
+            mock.patch.object(vista, "winfo_screenheight", return_value=768),
+            mock.patch(
+                "customtkinter.windows.widgets.scaling.ScalingTracker.get_window_scaling",
+                return_value=1.0,
+            ),
+        ):
+            ajustar_a_contenido(vista)
+        vista.update()
+
+        contenido = vista.contenido
+        lienzo = contenido._parent_canvas
+        barra = vista._barra_navegacion
+        posicion_barra = barra.winfo_rooty()
+        region = lienzo.cget("scrollregion").split()
+        self.assertIs(barra.master, vista)
+        self.assertIs(contenido.winfo_toplevel(), vista)
+        self.assertIs(vista.configuracion.master, contenido)
+        self.assertIs(vista.area_matrices.master, contenido)
+        self.assertIs(vista.contenedor_resultado.master, contenido)
+        self.assertGreater(float(region[3]), lienzo.winfo_height())
+
+        resultado_y = lienzo.canvasy(
+            vista.contenedor_resultado.winfo_rooty() - lienzo.winfo_rooty()
+        )
+        altura_region = float(region[3]) - float(region[1])
+        fraccion = max(
+            0.0,
+            min(1.0, (resultado_y - lienzo.winfo_height() / 2) / altura_region),
+        )
+        lienzo.yview_moveto(fraccion)
+        vista.update()
+
+        self.assertGreaterEqual(
+            vista.contenedor_resultado.winfo_rooty(), lienzo.winfo_rooty()
+        )
+        self.assertLessEqual(
+            vista.contenedor_resultado.winfo_rooty()
+            + vista.contenedor_resultado.winfo_height(),
+            lienzo.winfo_rooty() + lienzo.winfo_height(),
+        )
+        self.assertEqual(barra.winfo_rooty(), posicion_barra)
+        vista.geometry("1600x900+-4000+-4000")
+        vista.update()
+        self.assertGreaterEqual(
+            contenido.winfo_width(), vista.winfo_width() - 30
+        )
+        vista.al_cerrar()
 
 
 class DashboardRegresoTests(_ConTk):

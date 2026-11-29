@@ -71,7 +71,13 @@ class VistaParticiones(ctk.CTkToplevel):
         self.destroy()
 
     def crear_interfaz(self):
-        encabezado = ctk.CTkFrame(self, **estilo_panel_contenedor())
+        self.contenido = ctk.CTkScrollableFrame(
+            self,
+            fg_color="transparent",
+        )
+        self.contenido.pack(fill="both", expand=True)
+
+        encabezado = ctk.CTkFrame(self.contenido, **estilo_panel_contenedor())
         encabezado.pack(fill="x", padx=15, pady=(15, 8))
         ctk.CTkLabel(
             encabezado,
@@ -86,7 +92,7 @@ class VistaParticiones(ctk.CTkToplevel):
             font=("Consolas", 12),
         ).pack(side="right", padx=12)
 
-        opciones = ctk.CTkFrame(self, **estilo_panel_contenedor())
+        opciones = ctk.CTkFrame(self.contenido, **estilo_panel_contenedor())
         opciones.pack(fill="x", padx=15, pady=6)
         ctk.CTkLabel(opciones, text="Operación:", text_color=TEXTO_CLARO).grid(
             row=0, column=0, padx=8, pady=8, sticky="w"
@@ -125,26 +131,32 @@ class VistaParticiones(ctk.CTkToplevel):
             command=self.generar_datos,
         ).grid(row=0, column=6, padx=8, pady=8)
 
-        self.configuracion = ctk.CTkScrollableFrame(
-            self,
-            label_text="Dimensiones, particiones y coeficientes",
-            height=105,
-            **estilo_panel_contenedor(),
+        self.configuracion = ctk.CTkFrame(
+            self.contenido, **estilo_panel_contenedor()
         )
         self.configuracion.pack(fill="x", padx=15, pady=4)
+        ctk.CTkLabel(
+            self.configuracion,
+            text="Dimensiones, particiones y coeficientes",
+            text_color=TEXTO_CLARO,
+            font=("Segoe UI", 14, "bold"),
+        ).grid(row=0, column=0, columnspan=2, padx=8, pady=(8, 2), sticky="w")
         self.configuracion.grid_columnconfigure(0, weight=1)
         self.configuracion.grid_columnconfigure(1, weight=1)
         self.controles = {}
         for indice, nombre in enumerate(self.nombres_matrices):
             self._crear_controles_matriz(nombre, indice)
 
-        self.area_matrices = ctk.CTkScrollableFrame(
-            self,
-            label_text="Matrices de entrada",
-            height=125,
-            **estilo_panel_contenedor(),
+        self.area_matrices = ctk.CTkFrame(
+            self.contenido, **estilo_panel_contenedor()
         )
-        self.area_matrices.pack(fill="both", expand=True, padx=15, pady=6)
+        self.area_matrices.pack(fill="x", padx=15, pady=6)
+        ctk.CTkLabel(
+            self.area_matrices,
+            text="Matrices de entrada",
+            text_color=TEXTO_CLARO,
+            font=("Segoe UI", 14, "bold"),
+        ).pack(anchor="w", padx=8, pady=(8, 2))
         self.editores = {}
         for nombre in self.nombres_matrices:
             self.editores[nombre] = ctk.CTkFrame(
@@ -153,7 +165,7 @@ class VistaParticiones(ctk.CTkToplevel):
         self.editor_a = self.editores["A"]
         self.editor_b = self.editores["B"]
 
-        self.acciones = ctk.CTkFrame(self, fg_color="transparent")
+        self.acciones = ctk.CTkFrame(self.contenido, fg_color="transparent")
         self.acciones.pack(fill="x", padx=15, pady=4)
         ctk.CTkButton(
             self.acciones,
@@ -163,7 +175,9 @@ class VistaParticiones(ctk.CTkToplevel):
         ).pack(side="left")
 
         self.contenedor_resultado, self.texto_resultado, self.zoom_resultado = (
-            crear_consola_resultados(self, tamano=12, height=105)
+            crear_consola_resultados(
+                self.contenido, tamano=12, height=105
+            )
         )
         self.contenedor_resultado.pack(
             fill="both", expand=True, padx=15, pady=(4, 10)
@@ -201,7 +215,7 @@ class VistaParticiones(ctk.CTkToplevel):
     def _crear_controles_matriz(self, nombre, indice):
         panel = ctk.CTkFrame(self.configuracion, **estilo_panel_contenedor())
         panel.grid(
-            row=indice // 2,
+            row=indice // 2 + 1,
             column=indice % 2,
             sticky="ew",
             padx=4,
