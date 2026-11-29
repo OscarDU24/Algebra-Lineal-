@@ -59,7 +59,13 @@ class VistaDeterminantes(ctk.CTkToplevel):
         self.destroy()
 
     def crear_interfaz(self):
-        encabezado = ctk.CTkFrame(self, **estilo_panel_contenedor())
+        self.contenido = ctk.CTkScrollableFrame(
+            self,
+            fg_color="transparent",
+        )
+        self.contenido.pack(fill="both", expand=True)
+
+        encabezado = ctk.CTkFrame(self.contenido, **estilo_panel_contenedor())
         encabezado.pack(fill="x", padx=15, pady=(15, 8))
         ctk.CTkLabel(
             encabezado,
@@ -74,7 +80,7 @@ class VistaDeterminantes(ctk.CTkToplevel):
             font=("Consolas", 12),
         ).pack(side="right", padx=12)
 
-        controles = ctk.CTkFrame(self, **estilo_panel_contenedor())
+        controles = ctk.CTkFrame(self.contenido, **estilo_panel_contenedor())
         controles.pack(fill="x", padx=15, pady=6)
         ctk.CTkLabel(controles, text="Orden n:", text_color=TEXTO_CLARO).pack(
             side="left", padx=(10, 4)
@@ -103,14 +109,24 @@ class VistaDeterminantes(ctk.CTkToplevel):
         self.menu_formato.set("Fracciones")
         self.menu_formato.pack(side="right", padx=10)
 
-        self.area_datos = ctk.CTkScrollableFrame(
-            self,
-            label_text="Matriz A",
-            **estilo_panel_contenedor(),
+        self.area_datos = ctk.CTkFrame(
+            self.contenido, **estilo_panel_contenedor()
         )
-        self.area_datos.pack(fill="both", expand=True, padx=15, pady=6)
+        self.area_datos.pack(fill="x", padx=15, pady=6)
+        ctk.CTkLabel(
+            self.area_datos,
+            text="Matriz A",
+            text_color=TEXTO_CLARO,
+            font=("Segoe UI", 14, "bold"),
+        ).pack(fill="x", padx=8, pady=(6, 0))
+        self.contenedor_matriz = ctk.CTkFrame(
+            self.area_datos, fg_color="transparent"
+        )
+        self.contenedor_matriz.pack(fill="x", expand=True)
 
-        self.panel_eficiencia = ctk.CTkFrame(self, **estilo_panel_contenedor())
+        self.panel_eficiencia = ctk.CTkFrame(
+            self.contenido, **estilo_panel_contenedor()
+        )
         self.panel_eficiencia.pack(fill="x", padx=15, pady=6)
         ctk.CTkLabel(
             self.panel_eficiencia,
@@ -125,8 +141,10 @@ class VistaDeterminantes(ctk.CTkToplevel):
         )
         contenedor_eficiencia.pack(fill="x", padx=8, pady=6)
 
-        self.panel_resultado = ctk.CTkFrame(self, **estilo_panel_contenedor())
-        self.panel_resultado.pack(fill="both", padx=15, pady=(6, 14))
+        self.panel_resultado = ctk.CTkFrame(
+            self.contenido, **estilo_panel_contenedor()
+        )
+        self.panel_resultado.pack(fill="x", padx=15, pady=(6, 14))
         ctk.CTkLabel(
             self.panel_resultado,
             text="Operación y procedimiento",
@@ -169,11 +187,13 @@ class VistaDeterminantes(ctk.CTkToplevel):
             self.mostrar_resultado("ERROR: el orden debe ser un entero positivo.")
             return
 
-        for widget in self.area_datos.winfo_children():
+        for widget in self.contenedor_matriz.winfo_children():
             widget.destroy()
         self.entradas_matriz = []
 
-        self.frame_matriz = ctk.CTkFrame(self.area_datos, fg_color="transparent")
+        self.frame_matriz = ctk.CTkFrame(
+            self.contenedor_matriz, fg_color="transparent"
+        )
         self.frame_matriz.pack(anchor="n", pady=(8, 12))
         ctk.CTkLabel(
             self.frame_matriz, text="Matriz A (determinante)", text_color=TEXTO_CLARO

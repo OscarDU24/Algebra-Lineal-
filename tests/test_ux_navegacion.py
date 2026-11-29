@@ -811,6 +811,59 @@ class SmallScreenLayoutTests(_ConTk):
         )
         vista.al_cerrar()
 
+    def test_determinantes_desplaza_procedimiento_y_resultados_sin_mover_navegacion(self):
+        from core.ui.navegacion import ajustar_a_contenido
+        from core.ui.vista_determinantes import VistaDeterminantes
+
+        vista = VistaDeterminantes(self.root)
+        vista.geometry("1080x850+-4000+-4000")
+        vista.deiconify()
+        vista.update()
+        self.assertTrue(vista.cargar_ejemplo())
+        vista.calcular()
+        self.assertIn("RESULTADO: det(A) = 24", vista.texto_resultado.get("1.0", "end"))
+
+        with (
+            mock.patch.object(vista, "winfo_screenwidth", return_value=1366),
+            mock.patch.object(vista, "winfo_screenheight", return_value=768),
+            mock.patch(
+                "customtkinter.windows.widgets.scaling.ScalingTracker.get_window_scaling",
+                return_value=1.0,
+            ),
+        ):
+            ajustar_a_contenido(vista)
+        vista.update()
+
+        contenido = vista.contenido
+        lienzo = contenido._parent_canvas
+        barra = vista._barra_navegacion
+        posicion_barra = barra.winfo_rooty()
+        region = lienzo.cget("scrollregion").split()
+        self.assertIs(barra.master, vista)
+        self.assertIs(vista.contenido.winfo_toplevel(), vista)
+        self.assertIs(vista.area_datos.master, contenido)
+        self.assertIs(vista.panel_eficiencia.master, contenido)
+        self.assertIs(vista.panel_resultado.master, contenido)
+        self.assertGreater(float(region[3]), lienzo.winfo_height())
+
+        lienzo.yview_moveto(1.0)
+        vista.update()
+        self.assertGreaterEqual(
+            vista.panel_resultado.winfo_rooty(), lienzo.winfo_rooty()
+        )
+        self.assertLessEqual(
+            vista.panel_resultado.winfo_rooty()
+            + vista.panel_resultado.winfo_height(),
+            lienzo.winfo_rooty() + lienzo.winfo_height(),
+        )
+        self.assertGreaterEqual(vista.texto_resultado.winfo_height(), 60)
+        self.assertEqual(barra.winfo_rooty(), posicion_barra)
+
+        vista.geometry("1600x900+-4000+-4000")
+        vista.update()
+        self.assertGreaterEqual(contenido.winfo_width(), vista.winfo_width() - 30)
+        vista.al_cerrar()
+
 
 class DashboardRegresoTests(_ConTk):
     def test_dashboard_alinea_controles_y_equilibra_margenes_de_tarjetas(self):
