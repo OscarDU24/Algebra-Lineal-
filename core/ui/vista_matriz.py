@@ -124,6 +124,7 @@ class VistaMatriz(ctk.CTkToplevel):
         
         self.master_dashboard = master
         self._recorrido = recorrido
+        self._ventana_operaciones_matrices = None
         self.panel_recorrido = None
         self._resaltados_recorrido = {}
 
@@ -241,6 +242,22 @@ class VistaMatriz(ctk.CTkToplevel):
         self.master_dashboard.deiconify()
         self.destroy()
 
+    def abrir_operaciones_matrices(self):
+        if (
+            self._ventana_operaciones_matrices is not None
+            and self._ventana_operaciones_matrices.winfo_exists()
+        ):
+            self._ventana_operaciones_matrices.lift()
+            self._ventana_operaciones_matrices.focus_force()
+            return self._ventana_operaciones_matrices
+
+        from core.ui.vista_operaciones_matrices import VistaOperacionesMatrices
+
+        ventana = VistaOperacionesMatrices(self)
+        self._ventana_operaciones_matrices = ventana
+        self.withdraw()
+        return ventana
+
     def crear_frame_superior(self):
         """Frame de controles iniciales: dimensiones, generación y reinicio."""
         self.frame_sup = ctk.CTkFrame(
@@ -280,6 +297,14 @@ class VistaMatriz(ctk.CTkToplevel):
             command=self.limpiar_entradas,
         )
         self.btn_limpiar.pack(side="left", padx=5)
+
+        self.btn_operaciones_matrices = ctk.CTkButton(
+            self.frame_sup,
+            text="Sumar/restar matrices",
+            **estilo_boton_secundario(),
+            command=self.abrir_operaciones_matrices,
+        )
+        self.btn_operaciones_matrices.pack(side="left", padx=8)
 
     def crear_frame_central(self):
         """Frame dinámico con barra de desplazamiento para la matriz aumentada."""

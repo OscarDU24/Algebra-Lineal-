@@ -224,7 +224,7 @@ class AyudaContenidoTests(unittest.TestCase):
         claves = {
             "general", "matriz", "vector", "matricial", "intercambio", "flujo_red",
             "particiones", "sistemas", "limites", "numerica", "determinantes",
-            "biseccion", "regla_falsa", "abiertos", "errores",
+            "operaciones_matrices", "biseccion", "regla_falsa", "abiertos", "errores",
         }
         self.assertEqual(set(CONTENIDO), claves)
         for clave in claves:
@@ -704,6 +704,74 @@ class BancoLinealTests(_ConTk):
 
 
 class SmallScreenLayoutTests(_ConTk):
+    def test_operaciones_basicas_suma_resta_y_combinacion_lineal(self):
+        from core.ui.vista_operaciones_matrices import VistaOperacionesMatrices
+
+        vista = VistaOperacionesMatrices(self.root)
+        vista.geometry("+-4000+-4000")
+
+        matrices = (
+            ((1, -2, 3), (0, 4, 5)),
+            ((3, 1, -1), (2, -2, 4)),
+        )
+        for entradas, valores in zip(vista.entradas_matrices, matrices):
+            for fila_entradas, fila_valores in zip(entradas, valores):
+                for entrada, valor in zip(fila_entradas, fila_valores):
+                    entrada.insert(0, str(valor))
+
+        vista.menu_operacion.set("Suma")
+        vista._al_cambiar_operacion("Suma")
+        self.assertTrue(vista.calcular())
+        salida_suma = vista.texto_resultado.get("1.0", "end")
+        self.assertIn("[ 4   -1   2 ]", salida_suma)
+        self.assertIn("[ 2   2   9 ]", salida_suma)
+
+        vista.menu_operacion.set("Resta")
+        vista._al_cambiar_operacion("Resta")
+        self.assertTrue(vista.calcular())
+        salida_resta = vista.texto_resultado.get("1.0", "end")
+        self.assertIn("[ -2   -3   4 ]", salida_resta)
+        self.assertIn("[ -2   6   1 ]", salida_resta)
+
+        vista.entrada_cantidad.delete(0, "end")
+        vista.entrada_cantidad.insert(0, "3")
+        self.assertTrue(vista.generar_matrices())
+        matriz_c = ((1, 2, 0), (0, -2, 3))
+        for fila_entradas, fila_valores in zip(
+            vista.entradas_matrices[2], matriz_c
+        ):
+            for entrada, valor in zip(fila_entradas, fila_valores):
+                entrada.insert(0, str(valor))
+        vista.menu_operacion.set("Combinación lineal")
+        vista._al_cambiar_operacion("Combinación lineal")
+        for entrada, coeficiente in zip(
+            vista.entradas_coeficientes, ("2", "1", "-1")
+        ):
+            entrada.delete(0, "end")
+            entrada.insert(0, coeficiente)
+        self.assertTrue(vista.calcular())
+        salida_combinacion = vista.texto_resultado.get("1.0", "end")
+        self.assertIn("Operación: 2·A + B − C", salida_combinacion)
+        self.assertIn("[ 4   -5   5 ]", salida_combinacion)
+        self.assertIn("[ 2   8   11 ]", salida_combinacion)
+        vista.al_cerrar()
+
+    def test_operaciones_basicas_se_abren_desde_matrices_y_conservan_el_modulo(self):
+        from core.ui.vista_matriz import VistaMatriz
+
+        self.root.withdraw()
+        vista = VistaMatriz(self.root)
+        vista.geometry("+-4000+-4000")
+        ventana_operaciones = vista.abrir_operaciones_matrices()
+        self.root.update()
+
+        self.assertFalse(vista.winfo_ismapped())
+        self.assertTrue(ventana_operaciones.winfo_exists())
+        ventana_operaciones.al_cerrar()
+        self.root.update()
+        self.assertTrue(vista.winfo_ismapped())
+        vista.al_cerrar()
+
     def test_terminales_quedan_visibles_a_1366x768(self):
         from core.ui.navegacion import ajustar_a_contenido
         from core.ui.vista_matricial import VistaMatricial
