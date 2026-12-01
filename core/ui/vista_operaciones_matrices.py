@@ -33,12 +33,11 @@ class VistaOperacionesMatrices(ctk.CTkToplevel):
         self.protocol("WM_DELETE_WINDOW", self.al_cerrar)
         self.entradas_matrices = []
         self.entradas_coeficientes = []
+        self.marcos_coeficientes = []
         self.variables_uso = []
         self.casillas_uso = []
-        # Coeficientes escritos por el usuario para «Combinación lineal»; se
-        # conservan aunque Suma o Resta muestren los suyos (1, -1 o 0).
+        # Se recuerdan al regenerar, aunque se reduzca la cantidad de matrices.
         self._coeficientes_propios = []
-        self._operacion_mostrada = None
         self.crear_interfaz()
         self.generar_matrices()
         instalar_navegacion(
@@ -138,7 +137,13 @@ class VistaOperacionesMatrices(ctk.CTkToplevel):
             font=("Consolas", 14, "bold"),
             anchor="w",
         )
-        self.etiqueta_operacion.pack(side="left", fill="x", expand=True, padx=14)
+        self.etiqueta_operacion.pack(side="left", padx=14)
+        self.etiqueta_aviso = ctk.CTkLabel(
+            acciones,
+            text="¿Necesita 2A + B? Use Combinación lineal.",
+            text_color="#b8b8b8",
+            font=("Segoe UI", 12),
+        )
 
         self.contenedor_resultado, self.texto_resultado, self.zoom_resultado = (
             crear_consola_resultados(
@@ -166,9 +171,8 @@ class VistaOperacionesMatrices(ctk.CTkToplevel):
         self._actualizar_coeficientes()
 
     def _guardar_coeficientes_propios(self):
-        if self._operacion_mostrada == "Combinación lineal":
-            valores = [entrada.get() for entrada in self.entradas_coeficientes]
-            self._coeficientes_propios[:len(valores)] = valores
+        valores = [entrada.get() for entrada in self.entradas_coeficientes]
+        self._coeficientes_propios[:len(valores)] = valores
 
     def _indices_seleccionados(self):
         return [
@@ -178,35 +182,48 @@ class VistaOperacionesMatrices(ctk.CTkToplevel):
         ]
 
     def _actualizar_coeficientes(self):
-        """Muestra los coeficientes según la operación y las matrices marcadas."""
-        self._guardar_coeficientes_propios()
-        operacion = self.menu_operacion.get()
+        """Muestra los coeficientes solo en Combinación lineal.
+
+        Los de las matrices sin marcar se ven atenuados y bloqueados.
+        """
+        usa_coeficientes = self._usa_coeficientes()
+        for marco in self.marcos_coeficientes:
+            if usa_coeficientes:
+                marco.pack(side="left", padx=(18, 0))
+            else:
+                marco.pack_forget()
+        if usa_coeficientes:
+            self.etiqueta_aviso.pack_forget()
+        else:
+            self.etiqueta_aviso.pack(side="left", padx=4)
         seleccionados = self._indices_seleccionados()
         for indice, entrada in enumerate(self.entradas_coeficientes):
             en_uso = indice in seleccionados
-            if operacion == "Combinación lineal":
-                coeficiente = self._coeficientes_propios[indice]
-            elif not en_uso:
-                coeficiente = "0"
-            elif operacion == "Suma" or indice == seleccionados[0]:
-                coeficiente = "1"
-            else:
-                coeficiente = "-1"
-            entrada.configure(state="normal")
-            entrada.delete(0, "end")
-            entrada.insert(0, coeficiente)
-            if operacion != "Combinación lineal" or not en_uso:
-                entrada.configure(state="disabled")
-        self._operacion_mostrada = operacion
+            entrada.configure(
+                state="normal" if en_uso else "disabled",
+                text_color=TEXTO_CLARO if en_uso else "#6f6f6f",
+                fg_color="#343638" if en_uso else "#1c1c1c",
+            )
         self._actualizar_expresion()
+
+    def _usa_coeficientes(self):
+        return self.menu_operacion.get() == "Combinación lineal"
+
+    def _coeficientes_fijos(self, indices):
+        """Suma: todos 1. Resta: a la primera matriz se le restan las demás."""
+        resto = -1 if self.menu_operacion.get() == "Resta" else 1
+        return [1 if posicion == 0 else resto for posicion in range(len(indices))]
 
     def _actualizar_expresion(self, _evento=None):
         """Anticipa la operación; no valida ni calcula mientras se escribe."""
         indices = self._indices_seleccionados()
-        coeficientes = [
-            conv.convertir_a_racional(self.entradas_coeficientes[indice].get())
-            for indice in indices
-        ]
+        if self._usa_coeficientes():
+            coeficientes = [
+                conv.convertir_a_racional(self.entradas_coeficientes[indice].get())
+                for indice in indices
+            ]
+        else:
+            coeficientes = self._coeficientes_fijos(indices)
         if not indices:
             texto = "Operación: marque las matrices que desea usar"
         elif any(coeficiente is None for coeficiente in coeficientes):
@@ -245,11 +262,11 @@ class VistaOperacionesMatrices(ctk.CTkToplevel):
         self._guardar_coeficientes_propios()
         faltantes = cantidad - len(self._coeficientes_propios)
         self._coeficientes_propios.extend(["1"] * faltantes)
-        self._operacion_mostrada = None
         for widget in self.area_matrices.winfo_children():
             widget.destroy()
         self.entradas_matrices = []
         self.entradas_coeficientes = []
+        self.marcos_coeficientes = []
         self.variables_uso = []
         self.casillas_uso = []
 
@@ -286,10 +303,13 @@ class VistaOperacionesMatrices(ctk.CTkToplevel):
                 text_color=TEXTO_CLARO,
                 font=("Segoe UI", 14, "bold"),
             ).pack(side="left")
+            marco_coeficiente = ctk.CTkFrame(encabezado, fg_color="transparent")
+            self.marcos_coeficientes.append(marco_coeficiente)
             ctk.CTkLabel(
-                encabezado, text="Coeficiente:", text_color=TEXTO_CLARO
-            ).pack(side="left", padx=(18, 4))
-            coeficiente = ctk.CTkEntry(encabezado, width=75, justify="center")
+                marco_coeficiente, text="Coeficiente:", text_color=TEXTO_CLARO
+            ).pack(side="left", padx=(0, 4))
+            coeficiente = ctk.CTkEntry(marco_coeficiente, width=75, justify="center")
+            coeficiente.insert(0, self._coeficientes_propios[indice_matriz])
             coeficiente.bind("<KeyRelease>", self._actualizar_expresion, add="+")
             coeficiente.pack(side="left")
             self.entradas_coeficientes.append(coeficiente)
@@ -349,6 +369,8 @@ class VistaOperacionesMatrices(ctk.CTkToplevel):
         return matrices
 
     def _leer_coeficientes(self, indices):
+        if not self._usa_coeficientes():
+            return self._coeficientes_fijos(indices)
         coeficientes = []
         for indice in indices:
             entrada = self.entradas_coeficientes[indice]

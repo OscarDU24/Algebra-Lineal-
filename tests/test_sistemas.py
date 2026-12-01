@@ -1,5 +1,6 @@
 from fractions import Fraction
 import unittest
+from fractions import Fraction
 
 from core.determinantes import operaciones_determinantes as op_det
 from core.sistemas import operaciones_sistemas as op_sis
@@ -178,6 +179,61 @@ class FormatoSistemasProfesorTests(unittest.TestCase):
         self.assertIn("rango([A | B]) = 2", incompatible)
         self.assertIn("Sistema Inconsistente", incompatible)
         self.assertNotIn("Comprobación exitosa", incompatible)
+
+
+class FormatoDeResultadosTests(unittest.TestCase):
+    """Ejercicio 12 del banco: solución con fracciones grandes."""
+
+    def setUp(self):
+        datos = (
+            ("0.5", "-0.75", "2", "-1/3", "181/60"),
+            ("1.5", "1", "-2.5", "2/3", "-0.75"),
+            ("-1", "0.5", "3/4", "-2", "7/30"),
+            ("2/3", "-2", "0.5", "1.25", "253/120"),
+        )
+        filas = [[op_sis.convertir_a_fraccion(v) for v in fila] for fila in datos]
+        self.A = [fila[:-1] for fila in filas]
+        self.b = [fila[-1] for fila in filas]
+
+    def _resolver(self, formato, metodo="gauss_jordan"):
+        return op_sis.resolver_sistema_detallado_a_string(
+            self.A, self.b, metodo=metodo, formato=formato
+        )
+
+    def test_fracciones_es_el_formato_predeterminado_y_exacto(self):
+        texto = self._resolver("Fracciones")
+        self.assertEqual(
+            texto, op_sis.resolver_sistema_detallado_a_string(self.A, self.b)
+        )
+        self.assertIn("x = 162683/104610", texto)
+
+    def test_decimales_con_diez_cifras_en_todos_los_metodos(self):
+        for metodo in ("gauss_jordan", "lu", "cramer"):
+            with self.subTest(metodo=metodo):
+                texto = self._resolver("Decimales", metodo)
+                self.assertIn("x = 1.555138132\n", texto)
+                self.assertIn("w = -0.8993499665\n", texto)
+                self.assertIn("Comprobación exitosa: A·X = B.", texto)
+                # Ninguna fracción en todo el procedimiento.
+                self.assertNotRegex(texto, r"\d/\d")
+
+    def test_ambos_formatos_tienen_las_mismas_lineas(self):
+        for metodo in ("gauss_jordan", "lu", "cramer"):
+            with self.subTest(metodo=metodo):
+                self.assertEqual(
+                    len(self._resolver("Fracciones", metodo).splitlines()),
+                    len(self._resolver("Decimales", metodo).splitlines()),
+                )
+
+    def test_decimales_no_ocultan_valores_pequenos_ni_enteros_grandes(self):
+        formatear = op_sis._formatear_valor_sistema
+        self.assertEqual(formatear(Fraction(1, 10**15), "Decimales"), "1e-15")
+        self.assertEqual(formatear(Fraction(12345678901234), "Decimales"), "12345678901234")
+        self.assertEqual(formatear(Fraction(-1, 4), "Decimales"), "-0.25")
+
+    def test_formato_desconocido_se_rechaza(self):
+        with self.assertRaisesRegex(ValueError, "Fracciones"):
+            self._resolver("Romanos")
 
 
 if __name__ == "__main__":

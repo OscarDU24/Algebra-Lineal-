@@ -19,9 +19,19 @@ XX    XXXXXXXXXXXXXXXX    XX
       XXXXXX    XXXXXX
 """
 
+# Guiones que Word y otros editores escriben en lugar del signo menos: guion
+# Unicode, guion de no separación, guion de cifras, guion medio y menos.
+_SIGNOS_MENOS = str.maketrans({c: "-" for c in "\u2010\u2011\u2012\u2013\u2212"})
+
+
+def normalizar_signo_menos(texto):
+    """Cambia los signos menos tipográficos por «-»; no altera nada más."""
+    return texto.translate(_SIGNOS_MENOS)
+
+
 def convertir_a_decimal(entrada):
     # Parsear el valor
-    entrada = entrada.strip()
+    entrada = normalizar_signo_menos(entrada).strip()
     try:
         # Tratar de convertir a fraccion
         return float(Fraction(entrada))
@@ -42,7 +52,7 @@ def convertir_a_racional(entrada):
     denominador cero, 'inf' y 'nan').
     """
     try:
-        return Fraction(entrada.strip())
+        return Fraction(normalizar_signo_menos(entrada).strip())
     except (ValueError, ZeroDivisionError, OverflowError):
         return None
 

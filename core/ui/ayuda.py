@@ -40,7 +40,8 @@ EXPRESIONES = (
     "Expresiones en x: + - * / y potencias con ^ o ** (x^2, 2^x). Se admite la "
     "multiplicación implícita (2x, 3(x+1), (x+1)(x-1)). Funciones: sin/sen, cos, "
     "tan/tg, csc, sec, cot, sqrt/raiz, exp, ln/log (log es logaritmo natural) y "
-    "abs, siempre con paréntesis: sin(x). Constantes: pi (o π) y e. Máximo 300 "
+    "abs, siempre con paréntesis: sin(x). Constantes: pi (o π) y e. La exponencial es "
+    "e^(-x) o exp(-x), no e(-x). Máximo 300 "
     "caracteres; los exponentes numéricos deben tener valor absoluto ≤ 1000."
 )
 
@@ -75,7 +76,7 @@ CONTENIDO = {
     "operaciones_matrices": {
         "titulo": "Operaciones entre matrices",
         "para_que": "Calcular sumas, restas y combinaciones lineales de matrices rectangulares.",
-        "datos": "Indique filas, columnas y cantidad de matrices; pulse «Generar matrices» y escriba sus elementos. Elija Suma, Resta o Combinación lineal y marque «Usar» en las matrices con las que desea operar (por ejemplo, solo A y C para A + C). En Resta, a la primera matriz marcada se le restan las demás. En Combinación lineal, escriba el coeficiente de cada matriz marcada.",
+        "datos": "Indique filas, columnas y cantidad de matrices; pulse «Generar matrices» y escriba sus elementos. Elija Suma, Resta o Combinación lineal y marque «Usar» en las matrices con las que desea operar (por ejemplo, solo A y C para A + C). En Resta, a la primera matriz marcada se le restan las demás. Los coeficientes solo aparecen en Combinación lineal: con 2 y 1 calcula 2A + B; con 1 y -3, A - 3B.",
         "formatos": NUMEROS_EXACTOS,
         "ejemplo": "A = [[1, -2], [0, 4]], B = [[3, 1], [2, -2]]: A + B = [[4, -1], [2, 2]] y A - B = [[-2, -3], [-2, 6]].",
         "restricciones": "Todas las matrices deben tener las mismas dimensiones. La cantidad admitida es de 2 a 10 matrices. Suma y Resta necesitan al menos dos marcadas; Combinación lineal, una (por ejemplo, 2A). Las no marcadas pueden quedar vacías y conservan sus datos.",
@@ -133,7 +134,7 @@ CONTENIDO = {
         "formatos": NUMEROS_EXACTOS,
         "ejemplo": "x + 2y = 5, 3x + 4y = 6  →  x = −4, y = 9/2.",
         "restricciones": "Cramer y LU requieren A cuadrada; Cramer, además, det(A) ≠ 0.",
-        "salida": "Procedimiento del método elegido y la solución, o la clasificación del sistema; en independencia, pasos de Gauss-Jordan, parametrización de coeficientes y verificación de relaciones.",
+        "salida": "Procedimiento del método elegido y la solución, o la clasificación del sistema; en independencia, pasos de Gauss-Jordan, parametrización de coeficientes y verificación de relaciones. En modo sistema, «Mostrar resultados en» cambia entre fracciones exactas y decimales con 10 cifras significativas; puede cambiarlo después de calcular.",
     },
     "limites": {
         "titulo": "Evaluación de Límites",

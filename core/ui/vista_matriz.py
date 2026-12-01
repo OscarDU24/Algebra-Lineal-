@@ -1093,6 +1093,14 @@ class VistaMatriz(ctk.CTkToplevel):
             parametrica = resultado["solucion_parametrica"]
             parametros = parametrica["variables_libres"]
             salida.append(f"Cantidad de variables libres: {len(parametros)}")
+            if modo != "gauss_jordan":
+                salida.append(
+                    "Para leer la solución se completa la reducción "
+                    "(forma escalonada reducida):"
+                )
+                salida.append(
+                    self._matriz_a_string(resultado["matriz_rref"], formato)
+                )
             salida.append("Representación paramétrica:")
             for indice, componente in enumerate(parametrica["componentes"]):
                 terminos = []

@@ -3,6 +3,8 @@
 import io
 import tokenize
 
+from core.lineal.conversiones import normalizar_signo_menos
+
 
 _SUPERINDICES = {
     "⁰": "0",
@@ -54,10 +56,9 @@ def normalizar_expresion(expresion):
         raise ValueError("La función debe ser texto.")
 
     texto = (
-        expresion.replace("×", "*")
+        normalizar_signo_menos(expresion).replace("×", "*")
         .replace("·", "*")
         .replace("÷", "/")
-        .replace("−", "-")
         .replace("π", "pi")
         .replace("√(", "sqrt(")
     )
@@ -89,6 +90,12 @@ def normalizar_expresion(expresion):
                 tipo, valor, token.start, token.end, token.line
             )
 
+        if anterior is not None and anterior.string == "e" and valor == "(":
+            # Se confunde con la exponencial: e(-x) no es e^(-x).
+            raise ValueError(
+                "«e(...)» es ambiguo. Para la exponencial escriba e^(...) o "
+                "exp(...), por ejemplo e^(-x); para multiplicar, e*(...)."
+            )
         if anterior is not None and _requiere_multiplicacion(anterior, token):
             normalizados.append((tokenize.OP, "*"))
         normalizados.append((tipo, valor))

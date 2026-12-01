@@ -4,6 +4,7 @@ from fractions import Fraction
 
 import numpy as np
 
+from core.lineal.conversiones import normalizar_signo_menos
 from core.sistemas.operaciones_sistemas import gauss_jordan
 
 
@@ -14,7 +15,7 @@ def parsear_matriz(texto):
     try:
         matriz = [
             [Fraction(valor) for valor in fila.replace(",", " ").split()]
-            for fila in texto.strip().splitlines()
+            for fila in normalizar_signo_menos(texto).strip().splitlines()
         ]
     except (ValueError, ZeroDivisionError) as error:
         raise ValueError("La matriz contiene una entrada numérica inválida.") from error

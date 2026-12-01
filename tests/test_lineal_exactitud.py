@@ -94,6 +94,80 @@ class EliminacionExactaTests(unittest.TestCase):
             {1: F(-1), 2: F(-1)},
         )
 
+    def test_parametrica_satisface_el_sistema_con_los_tres_metodos(self):
+        # Ejercicios 14, 50, 52 y 54 del banco.
+        sistemas = {
+            14: ((2, -3, 1, 4, 7), (4, -1, -3, 2, 5), (-2, 8, -6, -10, -16), (3, 2, -4, 1, 4)),
+            50: ((2, 1, -1, 3, 8), (1, -2, 2, 1, -1), (3, 1, 1, -2, 5)),
+            52: ((1, 2, -1, 1, 1, 6), (2, -1, 1, 3, -1, 2), (3, 1, 2, -1, 2, 9), (1, 3, 1, 2, 1, 8)),
+            54: ((1, 1, 1, 1, 1, 20), (2, -1, 3, 1, -2, 4), (1, 3, -1, 2, 1, 11)),
+        }
+        for numero, filas in sistemas.items():
+            A = [[F(v) for v in fila[:-1]] for fila in filas]
+            b = [F(fila[-1]) for fila in filas]
+            referencia = enrutar_resolucion_matricial(A, vector_b=b)
+            for metodo in ("escalonado", "gauss", "gauss_jordan"):
+                with self.subTest(ejercicio=numero, metodo=metodo):
+                    resultado = enrutar_resolucion_matricial(A, vector_b=b, metodo=metodo)
+                    solucion = resultado["solucion_parametrica"]
+                    self.assertEqual(solucion, referencia["solucion_parametrica"])
+                    libres = solucion["variables_libres"]
+                    for parametros in (
+                        {p: F(0) for p in libres},
+                        {p: F(i + 2, 3) for i, p in enumerate(libres)},
+                    ):
+                        x = [
+                            c["constante"]
+                            + sum(c["coeficientes"][p] * t for p, t in parametros.items())
+                            for c in solucion["componentes"]
+                        ]
+                        self.assertEqual(multiplicar_matrices(A, [[v] for v in x]), [[v] for v in b])
+
+    def test_completar_la_reduccion_no_altera_el_metodo_elegido(self):
+        filas = [[F(2), F(1), F(-1), F(3), F(8)], [F(1), F(-2), F(2), F(1), F(-1)],
+                 [F(3), F(1), F(1), F(-2), F(5)]]
+        for metodo in ("escalonado", "gauss"):
+            with self.subTest(metodo=metodo):
+                matriz, pasos, pivotes = eliminacion_por_filas(filas, modo=metodo)
+                resultado = enrutar_resolucion_matricial(
+                    [f[:-1] for f in filas], vector_b=[f[-1] for f in filas], metodo=metodo
+                )
+                self.assertEqual(resultado["matriz_resultado"], matriz)
+                self.assertEqual(resultado["pasos"], pasos)
+                self.assertEqual(resultado["pivotes"], pivotes)
+
+
+class SignoMenosDeWordTests(unittest.TestCase):
+    def test_todos_los_conversores_aceptan_signos_tipograficos(self):
+        from core.determinantes.operaciones_determinantes import convertir_entrada
+        from core.matriciales.conversionesMatriciales import convertir_a_decimal as matricial
+        from core.metodos_numericos.biseccion import _convertir_finito
+        from core.metodos_numericos.verificacion_matriz import parsear_matriz
+        from core.sistemas.operaciones_sistemas import convertir_a_fraccion as sistemas
+        from core.sistemas_numericos.operaciones_numericas import (
+            convertir_a_decimal as base,
+            parsear_decimal,
+        )
+        from core.vectores.conversionesVectores import convertir_a_decimal as vectorial
+
+        for signo in "\u2010\u2011\u2012\u2013\u2212":
+            with self.subTest(signo=hex(ord(signo))):
+                self.assertEqual(conv.convertir_a_racional(f"{signo}1/3"), F(-1, 3))
+                self.assertEqual(conv.convertir_a_decimal(f"{signo}2"), -2)
+                self.assertEqual(sistemas(f"{signo}0.75"), F(-3, 4))
+                self.assertEqual(convertir_entrada(f"{signo}2"), -2)
+                self.assertEqual(vectorial(f"{signo}2"), -2)
+                self.assertEqual(matricial(f"{signo}2"), -2)
+                self.assertEqual(_convertir_finito(f"{signo}1.5", "a"), -1.5)
+                self.assertEqual(parsear_decimal(f"{signo}45"), -45)
+                self.assertEqual(base(f"{signo}101", 2, "Binario")[0], -5)
+                self.assertEqual(parsear_matriz(f"{signo}1 0\n0 1")[0][0], -1)
+
+    def test_un_guion_suelto_o_mal_puesto_se_sigue_rechazando(self):
+        for texto in ("\u2212", "1\u22122", "\u2014 2"):
+            with self.subTest(texto=texto):
+                self.assertIsNone(conv.convertir_a_racional(texto))
+
 
 class InversaExactaTests(unittest.TestCase):
     def test_inversa_de_fracciones_es_exacta(self):

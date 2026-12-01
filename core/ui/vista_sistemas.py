@@ -12,9 +12,11 @@ from core.ui.navegacion import (
     marcar_error_campo,
     rellenar,
 )
+from core.lineal.conversiones import normalizar_signo_menos
 # Importamos la lógica pura (ajusta la ruta si es necesario)
 from core.sistemas import operaciones_sistemas as op_sis
 from core.ui.tema import (
+    ACENTO,
     FONDO_CALCULADORA,
     FONDO_TERMINO_INDEPENDIENTE,
     estilo_boton_principal,
@@ -41,6 +43,9 @@ class VistaSistemas(ctk.CTkToplevel):
         self.modo_actual = ctk.StringVar(value="Sistema (Ax = b)")
         self.entries_A = []
         self.entries_b = []
+        # Último sistema resuelto: permite cambiar de formato sin recalcular
+        # con datos que el usuario haya editado después.
+        self._ultimo_sistema = None
 
         # Interfaz
         self.crear_frame_superior()
@@ -178,7 +183,10 @@ class VistaSistemas(ctk.CTkToplevel):
 
     def cambiar_modo(self, value):
         self.mostrar_resultado(f"Modo cambiado a: {value}\nPor favor, genera la cuadrícula nuevamente.")
-        if value == "Sistema (Ax = b)":
+        es_sistema = value == "Sistema (Ax = b)"
+        # La independencia lineal no muestra valores que dependan del formato.
+        self.selector_formato.configure(state="normal" if es_sistema else "disabled")
+        if es_sistema:
             self.frame_metodo_sistema.pack(pady=(0, 8), before=self.frame_superior.winfo_children()[-1])
         else:
             self.frame_metodo_sistema.pack_forget()
@@ -252,18 +260,18 @@ class VistaSistemas(ctk.CTkToplevel):
             for columna, entry in enumerate(fila_entries):
                 coeficiente = entry.get().strip() or "_"
                 variable = op_sis.nombre_variable(columna)
-                try:
-                    coeficiente_numero = float(coeficiente)
-                except ValueError:
-                    coeficiente_numero = None
-
-                if coeficiente_numero is not None and coeficiente_numero < 0:
-                    termino = f"- {coeficiente[1:] if coeficiente.startswith('-') else abs(coeficiente)}{variable}"
-                elif terminos:
-                    termino = f"+ {coeficiente}{variable}"
+                valor = op_sis.convertir_a_fraccion(coeficiente)
+                negativo = valor is not None and valor < 0
+                magnitud = coeficiente
+                if valor is not None:
+                    magnitud = normalizar_signo_menos(coeficiente).lstrip("+-")
+                    if abs(valor) == 1:
+                        magnitud = ""
+                if terminos:
+                    signo = "- " if negativo else "+ "
                 else:
-                    termino = f"{coeficiente}{variable}"
-                terminos.append(termino)
+                    signo = "-" if negativo else ""
+                terminos.append(f"{signo}{magnitud}{variable}")
 
             valor_b = "_"
             if indice < len(self.entries_b):
@@ -302,6 +310,20 @@ class VistaSistemas(ctk.CTkToplevel):
         boton_limpiar = ctk.CTkButton(botones_frame, text="Limpiar entradas", **estilo_boton_secundario(), command=self.limpiar_entradas)
         boton_limpiar.grid(row=0, column=1, padx=10)
 
+        ctk.CTkLabel(
+            botones_frame, text="Mostrar resultados en:", text_color=TEXTO_CLARO
+        ).grid(row=0, column=2, padx=(16, 6))
+        self.selector_formato = ctk.CTkSegmentedButton(
+            botones_frame,
+            values=list(op_sis.FORMATOS_RESULTADO),
+            command=self.cambiar_formato,
+            selected_color=ACENTO,
+            selected_hover_color="#b30000",
+            text_color=TEXTO_CLARO,
+        )
+        self.selector_formato.set(op_sis.FORMATOS_RESULTADO[0])
+        self.selector_formato.grid(row=0, column=3)
+
         contenedor_resultado, self.texto_resultado, self.zoom_resultado = (
             crear_consola_resultados(self.frame_inferior, tamano=14, height=200)
         )
@@ -338,12 +360,9 @@ class VistaSistemas(ctk.CTkToplevel):
                     "Factorización LU": "lu",
                     "Regla de Cramer": "cramer",
                 }.get(metodo_seleccionado, "gauss_jordan")
-                resultado = op_sis.resolver_sistema_detallado_a_string(
-                    matriz_A,
-                    vector_b,
-                    metodo=metodo,
-                )
-                self.mostrar_resultado(resultado)
+                sistema = (matriz_A, vector_b, metodo)
+                self.mostrar_resultado(self._texto_sistema(sistema))
+                self._ultimo_sistema = sistema
 
             else:
                 # Modo Independencia Lineal
@@ -353,7 +372,31 @@ class VistaSistemas(ctk.CTkToplevel):
         except Exception as e:
             self.mostrar_resultado(f"Error durante el cálculo:\n{str(e)}")
 
+    def _texto_sistema(self, sistema):
+        matriz_A, vector_b, metodo = sistema
+        return op_sis.resolver_sistema_detallado_a_string(
+            matriz_A,
+            vector_b,
+            metodo=metodo,
+            formato=self.selector_formato.get(),
+        )
+
+    def cambiar_formato(self, _formato=None):
+        """Vuelve a mostrar el último sistema en el formato elegido."""
+        if self._ultimo_sistema is None:
+            return
+        if not self.texto_resultado.get("1.0", "end-1c").strip():
+            return  # El usuario limpió los resultados.
+        posicion = self.texto_resultado.yview()[0]
+        escribir_consola(
+            self.texto_resultado, self._texto_sistema(self._ultimo_sistema)
+        )
+        # Ambos formatos tienen las mismas líneas: se conserva la lectura.
+        self.texto_resultado.update_idletasks()
+        self.texto_resultado.yview_moveto(posicion)
+
     def mostrar_resultado(self, texto):
+        self._ultimo_sistema = None
         reproducir_sonido_error(self, texto)
         escribir_consola(self.texto_resultado, texto)
 

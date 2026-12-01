@@ -795,13 +795,46 @@ class SmallScreenLayoutTests(_ConTk):
             ("Resta", "AC", "A − C", "[ -99   -198 ]"),
         )
         for operacion, usar, expresion, esperado in casos:
-            with self.subTest(expresion=expresion):
+            with self.subTest(operacion=operacion, expresion=expresion):
                 calculado, salida = self._operar(vista, operacion, usar)
                 self.assertTrue(calculado)
                 self.assertIn(f"Resultado ({expresion}):\n{esperado}", salida)
                 self.assertEqual(
                     vista.etiqueta_operacion.cget("text"), f"Operación: {expresion}"
                 )
+        vista.al_cerrar()
+
+    def test_coeficientes_solo_se_usan_y_se_ven_en_combinacion_lineal(self):
+        vista = self._vista_operaciones_abc()
+        self._operar(vista, "Combinación lineal", "ABC")
+        for entrada, valor in zip(vista.entradas_coeficientes, ("12", "-1", "abc")):
+            entrada.delete(0, "end")
+            entrada.insert(0, valor)
+        # Suma y Resta ignoran los coeficientes escritos, incluso los inválidos.
+        casos = (
+            ("Suma", "AB", "A + B", "[ 11   22 ]", False),
+            ("Resta", "AB", "A − B", "[ -9   -18 ]", False),
+            ("Suma", "ABC", "A + B + C", "[ 111   222 ]", False),
+            ("Combinación lineal", "AB", "12·A − B", "[ 2   4 ]", True),
+        )
+        for operacion, usar, expresion, esperado, visibles in casos:
+            with self.subTest(operacion=operacion, usar=usar):
+                calculado, salida = self._operar(vista, operacion, usar)
+                self.assertTrue(calculado)
+                self.assertIn(f"Resultado ({expresion}):\n{esperado}", salida)
+                self.assertEqual(
+                    vista.etiqueta_operacion.cget("text"), f"Operación: {expresion}"
+                )
+                for marco in vista.marcos_coeficientes:
+                    self.assertEqual(bool(marco.winfo_manager()), visibles)
+                self.assertEqual(bool(vista.etiqueta_aviso.winfo_manager()), not visibles)
+        calculado, salida = self._operar(vista, "Combinación lineal", "AC")
+        self.assertFalse(calculado)
+        self.assertIn("coeficiente de C", salida)
+        self._operar(vista, "Resta", "AB")
+        self.assertTrue(vista.generar_matrices())
+        self.assertFalse(any(m.winfo_manager() for m in vista.marcos_coeficientes))
+        self.assertEqual(vista.entradas_coeficientes[0].get(), "12")
         vista.al_cerrar()
 
     def test_operaciones_basicas_ignoran_y_conservan_matrices_sin_marcar(self):
@@ -1097,6 +1130,60 @@ class DashboardRegresoTests(_ConTk):
         volver.assert_called_once_with()
         self.assertTrue(self.root.winfo_exists())
         self.assertFalse(dashboard.contenido.winfo_exists())
+
+
+class FormatoSistemasTests(_ConTk):
+    def test_vista_previa_escribe_los_signos_como_en_el_cuaderno(self):
+        from core.ui.vista_sistemas import VistaSistemas
+
+        vista = VistaSistemas(self.root)
+        vista.geometry("+-4000+-4000")
+        filas = (
+            (("0.5", "-1/3", "1"), "181/60"),
+            (("-1", "\u22122", "-1"), "0"),
+            (("", "abc", "0"), ""),
+        )
+        for entradas, entrada_b, (valores, b) in zip(vista.entries_A, vista.entries_b, filas):
+            for entrada, valor in zip(entradas, valores):
+                entrada.insert(0, valor)
+            entrada_b.insert(0, b)
+        vista.actualizar_previsualizacion()
+        lineas = vista.txt_previsualizacion.get("1.0", "end-1c").splitlines()
+        self.assertEqual(
+            [linea[1:].strip() for linea in lineas],
+            ["0.5x - 1/3y + z = 181/60", "-x - 2y - z = 0", "_x + abcy + 0z = _"],
+        )
+        vista.al_cerrar()
+
+    def test_selector_cambia_el_formato_del_ultimo_sistema(self):
+        from core.ui.vista_sistemas import VistaSistemas
+
+        vista = VistaSistemas(self.root)
+        vista.geometry("+-4000+-4000")
+        consola = lambda: vista.texto_resultado.get("1.0", "end-1c")
+        vista.cargar_ejemplo()
+        mensaje = consola()
+        vista.selector_formato.set("Decimales")
+        vista.cambiar_formato("Decimales")
+        self.assertEqual(consola(), mensaje)  # Sin cálculo no cambia nada.
+        vista.ejecutar_calculo()
+        self.assertIn("y = 4.5\n", consola())
+        # Editar un campo no altera el resultado mostrado al cambiar de formato.
+        vista.entries_b[0].delete(0, "end")
+        vista.selector_formato.set("Fracciones")
+        vista.cambiar_formato("Fracciones")
+        self.assertIn("y = 9/2\n", consola())
+        self.assertIn("Comprobación exitosa", consola())
+        # «Limpiar resultados» no reaparece al cambiar de formato.
+        vista.texto_resultado.configure(state="normal")
+        vista.texto_resultado.delete("1.0", "end")
+        vista.cambiar_formato("Decimales")
+        self.assertEqual(consola(), "")
+        vista.cambiar_modo("Independencia Lineal")
+        self.assertEqual(vista.selector_formato.cget("state"), "disabled")
+        vista.cambiar_modo("Sistema (Ax = b)")
+        self.assertEqual(vista.selector_formato.cget("state"), "normal")
+        vista.al_cerrar()
 
 
 class CopiarTests(_ConTk):

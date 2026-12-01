@@ -2,6 +2,7 @@
 
 import ast
 
+from core.lineal.conversiones import normalizar_signo_menos
 from core.limites.operaciones_limites import _crear_evaluador
 from core.metodos_numericos.expresiones import normalizar_expresion
 
@@ -24,6 +25,8 @@ def _es_finito(valor):
 def _convertir_finito(valor, nombre):
     if isinstance(valor, bool):
         raise ValueError(f"{nombre} debe ser un número real finito.")
+    if isinstance(valor, str):
+        valor = normalizar_signo_menos(valor)
     try:
         resultado = float(valor)
     except (TypeError, ValueError, OverflowError) as error:

@@ -1,5 +1,7 @@
 from fractions import Fraction
 
+from core.lineal.conversiones import normalizar_signo_menos
+
 
 def convertir_a_decimal(entrada):
     """
@@ -15,7 +17,7 @@ def convertir_a_decimal(entrada):
         None si la entrada no es valida.
     """
 
-    entrada = entrada.strip()
+    entrada = normalizar_signo_menos(entrada).strip()
 
     try:
         return float(Fraction(entrada))

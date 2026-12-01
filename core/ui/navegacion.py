@@ -110,6 +110,8 @@ def _resaltar_foco(evento, activo):
             )
         if getattr(contenedor, "_heyalgb_en_error", False):
             return
+        if activo and str(widget.cget("state")) == "disabled":
+            return  # Un campo bloqueado no debe parecer editable.
         if activo:
             contenedor.configure(border_color=COLOR_FOCO, border_width=2)
         else:

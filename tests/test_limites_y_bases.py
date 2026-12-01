@@ -1,5 +1,6 @@
 """Regresiones de Límites, Sistemas numéricos y mensajes de validación."""
 
+import math
 import unittest
 from decimal import Decimal
 
@@ -77,6 +78,20 @@ class MensajesEvaluadorTests(unittest.TestCase):
             with self.subTest(funcion=funcion):
                 with self.assertRaisesRegex(ValueError, mensaje):
                     _crear_funcion(funcion)
+
+    def test_e_con_parentesis_se_avisa_en_lugar_de_multiplicar(self):
+        for funcion in ("e(-x) - x^2 + 0.5", "2e(x)", "x e (-x)", "e(\u2212x)"):
+            with self.subTest(funcion=funcion):
+                with self.assertRaisesRegex(ValueError, r"e\^\(\.\.\.\)"):
+                    _crear_funcion(funcion)
+        self.assertIn("ambiguo", _resultado("e(x)", "0"))
+
+    def test_las_demas_formas_con_e_siguen_funcionando(self):
+        for funcion in ("e^(-x)", "e\u207b\u1d61", "exp(-x)", "e^-x", "e^(\u2212x)", "1/e^(x)"):
+            with self.subTest(funcion=funcion):
+                self.assertAlmostEqual(_crear_funcion(funcion)(1), math.exp(-1), places=14)
+        self.assertAlmostEqual(_crear_funcion("e*(x+1)")(1), 2 * math.e, places=14)
+        self.assertAlmostEqual(_crear_funcion("2e")(1), 2 * math.e, places=14)
 
     def test_mensajes_de_dominio_explican_el_motivo(self):
         casos = [

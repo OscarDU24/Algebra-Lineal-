@@ -1,5 +1,7 @@
 from decimal import Decimal, InvalidOperation, localcontext
 
+from core.lineal.conversiones import normalizar_signo_menos
+
 PRECISION_DECIMALES = 8
 MAXIMO_DIGITOS_ENTEROS = 300
 
@@ -58,7 +60,7 @@ def validar_cadena_en_base(cadena, base):
 
 def convertir_a_decimal(cadena, base, nombre_base):
 
-    cadena = cadena.strip()
+    cadena = normalizar_signo_menos(cadena).strip()
     validar_cadena_en_base(cadena, base)
 
     pasos = [f"--- Convertir {cadena} de {nombre_base} (Base {base}) a Decimal ---"]
@@ -221,7 +223,7 @@ def parsear_decimal(cadena):
     No se usa float porque redondearía los enteros mayores que 2**53 y los
     decimales con muchas cifras; la conversión mostraría otro número.
     """
-    cadena = cadena.strip()
+    cadena = normalizar_signo_menos(cadena).strip()
     if cadena == '':
         raise ValueError("Debes ingresar un número decimal para convertir.")
     try:

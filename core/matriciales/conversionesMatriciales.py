@@ -4,6 +4,8 @@
 
 from fractions import Fraction
 
+from core.lineal.conversiones import normalizar_signo_menos
+
 
 # ============================================================
 # CONVERTIR A DECIMAL
@@ -11,8 +13,8 @@ from fractions import Fraction
 
 def convertir_a_decimal(entrada):
 
-    entrada = str(
-        entrada
+    entrada = normalizar_signo_menos(
+        str(entrada)
     ).strip()
 
     try:

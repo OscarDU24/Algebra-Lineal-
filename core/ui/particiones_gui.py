@@ -18,6 +18,7 @@ from core.ui.navegacion import (
     rellenar,
 )
 from core.ui.ctk_compat import ctk
+from core.lineal.conversiones import normalizar_signo_menos
 from core.ui.tema import (
     FONDO_CALCULADORA,
     TEXTO_CLARO,
@@ -400,7 +401,7 @@ class VistaParticiones(ctk.CTkToplevel):
 
     @staticmethod
     def _convertir_numero(texto):
-        valor = texto.strip()
+        valor = normalizar_signo_menos(texto).strip()
         if not valor:
             raise ValueError("El archivo contiene una celda vacía.")
         try:

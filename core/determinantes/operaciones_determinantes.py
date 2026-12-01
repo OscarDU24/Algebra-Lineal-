@@ -2,13 +2,14 @@
 
 from fractions import Fraction
 
+from core.lineal.conversiones import normalizar_signo_menos
 from core.matriciales import conversionesMatriciales as conv
 
 
 def convertir_entrada(valor):
     """Interpreta enteros, decimales y fracciones introducidos por el usuario."""
     try:
-        return Fraction(str(valor).strip())
+        return Fraction(normalizar_signo_menos(str(valor)).strip())
     except (ValueError, TypeError, ZeroDivisionError) as error:
         raise ValueError(f"El valor '{valor}' no es un número válido.") from error
 

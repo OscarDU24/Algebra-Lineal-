@@ -213,11 +213,21 @@ def enrutar_resolucion_matricial(
             )
 
     solucion_parametrica = None
+    matriz_rref = None
     if clasificacion == "Sistema Consistente Indeterminado":
+        # La parametrización se lee de la forma escalonada reducida. Escalonado
+        # y Gauss dejan coeficientes sobre los pivotes, así que aquí se completa
+        # la reducción sin alterar la matriz ni los pasos del método elegido.
+        matriz_rref, pivotes_rref = matriz_resultado, pivotes
+        if metodo != "gauss_jordan":
+            matriz_rref, _, pivotes_rref = eliminacion_por_filas(
+                matriz_aumentada,
+                modo="gauss_jordan",
+            )
         solucion_parametrica = extraer_solucion_parametrica(
-            matriz_resultado,
+            matriz_rref,
             len(matriz_A[0]),
-            pivotes,
+            pivotes_rref,
         )
 
     return {
@@ -229,6 +239,7 @@ def enrutar_resolucion_matricial(
         "clasificacion": clasificacion,
         "solucion": solucion,
         "solucion_parametrica": solucion_parametrica,
+        "matriz_rref": matriz_rref,
         "pasos_despeje": pasos_despeje,
         "formato_fracciones": bool(formato_fracciones),
     }

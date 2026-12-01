@@ -11,6 +11,8 @@ import ast
 import logging
 import math
 
+from core.lineal.conversiones import normalizar_signo_menos
+
 PI = math.pi
 E = math.e
 TOLERANCIA = 1e-7
@@ -171,7 +173,7 @@ _registro = logging.getLogger("heyalgb.limites")
 
 def _interpretar_punto(punto_str):
     """Convierte el punto ingresado en float; admite ±inf y expresiones como pi/2."""
-    texto = punto_str.strip().lower().replace(" ", "")
+    texto = normalizar_signo_menos(punto_str).strip().lower().replace(" ", "")
     if not texto:
         raise ValueError("Ingrese el punto al que tiende x.")
     if texto in PUNTOS_INFINITO:
