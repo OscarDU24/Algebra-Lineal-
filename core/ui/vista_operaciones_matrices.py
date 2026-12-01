@@ -6,6 +6,7 @@ from core.matriciales import visualizacionMatriciales as visualizacion
 from core.ui.ctk_compat import ctk
 from core.ui.navegacion import instalar_navegacion, marcar_error_campo
 from core.ui.tema import (
+    ACENTO,
     FONDO_CALCULADORA,
     TEXTO_CLARO,
     estilo_boton_principal,
@@ -32,6 +33,12 @@ class VistaOperacionesMatrices(ctk.CTkToplevel):
         self.protocol("WM_DELETE_WINDOW", self.al_cerrar)
         self.entradas_matrices = []
         self.entradas_coeficientes = []
+        self.variables_uso = []
+        self.casillas_uso = []
+        # Coeficientes escritos por el usuario para «Combinación lineal»; se
+        # conservan aunque Suma o Resta muestren los suyos (1, -1 o 0).
+        self._coeficientes_propios = []
+        self._operacion_mostrada = None
         self.crear_interfaz()
         self.generar_matrices()
         instalar_navegacion(
@@ -109,7 +116,6 @@ class VistaOperacionesMatrices(ctk.CTkToplevel):
 
         self.area_matrices = ctk.CTkFrame(self.contenido, **estilo_panel_contenedor())
         self.area_matrices.pack(fill="x", padx=15, pady=6)
-        self._actualizar_coeficientes()
 
         acciones = ctk.CTkFrame(self.contenido, fg_color="transparent")
         acciones.pack(fill="x", padx=15, pady=4)
@@ -125,6 +131,14 @@ class VistaOperacionesMatrices(ctk.CTkToplevel):
             **estilo_boton_principal(),
             command=self.calcular,
         ).pack(side="left")
+        self.etiqueta_operacion = ctk.CTkLabel(
+            acciones,
+            text="",
+            text_color=TEXTO_CLARO,
+            font=("Consolas", 14, "bold"),
+            anchor="w",
+        )
+        self.etiqueta_operacion.pack(side="left", fill="x", expand=True, padx=14)
 
         self.contenedor_resultado, self.texto_resultado, self.zoom_resultado = (
             crear_consola_resultados(
@@ -151,19 +165,55 @@ class VistaOperacionesMatrices(ctk.CTkToplevel):
     def _al_cambiar_operacion(self, _operacion):
         self._actualizar_coeficientes()
 
+    def _guardar_coeficientes_propios(self):
+        if self._operacion_mostrada == "Combinación lineal":
+            valores = [entrada.get() for entrada in self.entradas_coeficientes]
+            self._coeficientes_propios[:len(valores)] = valores
+
+    def _indices_seleccionados(self):
+        return [
+            indice
+            for indice, variable in enumerate(self.variables_uso)
+            if variable.get()
+        ]
+
     def _actualizar_coeficientes(self):
-        if not hasattr(self, "entradas_coeficientes"):
-            return
+        """Muestra los coeficientes según la operación y las matrices marcadas."""
+        self._guardar_coeficientes_propios()
         operacion = self.menu_operacion.get()
+        seleccionados = self._indices_seleccionados()
         for indice, entrada in enumerate(self.entradas_coeficientes):
+            en_uso = indice in seleccionados
             if operacion == "Combinación lineal":
-                entrada.configure(state="normal")
-                continue
-            coeficiente = 1 if operacion == "Suma" or indice == 0 else -1
+                coeficiente = self._coeficientes_propios[indice]
+            elif not en_uso:
+                coeficiente = "0"
+            elif operacion == "Suma" or indice == seleccionados[0]:
+                coeficiente = "1"
+            else:
+                coeficiente = "-1"
             entrada.configure(state="normal")
             entrada.delete(0, "end")
-            entrada.insert(0, str(coeficiente))
-            entrada.configure(state="disabled")
+            entrada.insert(0, coeficiente)
+            if operacion != "Combinación lineal" or not en_uso:
+                entrada.configure(state="disabled")
+        self._operacion_mostrada = operacion
+        self._actualizar_expresion()
+
+    def _actualizar_expresion(self, _evento=None):
+        """Anticipa la operación; no valida ni calcula mientras se escribe."""
+        indices = self._indices_seleccionados()
+        coeficientes = [
+            conv.convertir_a_racional(self.entradas_coeficientes[indice].get())
+            for indice in indices
+        ]
+        if not indices:
+            texto = "Operación: marque las matrices que desea usar"
+        elif any(coeficiente is None for coeficiente in coeficientes):
+            texto = "Operación: complete los coeficientes"
+        else:
+            texto = f"Operación: {self._expresion_operacion(coeficientes, indices)}"
+        self.etiqueta_operacion.configure(text=texto)
 
     def _leer_configuracion(self):
         try:
@@ -191,13 +241,17 @@ class VistaOperacionesMatrices(ctk.CTkToplevel):
             [[entrada.get() for entrada in fila] for fila in matriz]
             for matriz in self.entradas_matrices
         ]
-        coeficientes_anteriores = [
-            entrada.get() for entrada in self.entradas_coeficientes
-        ]
+        usos_anteriores = [variable.get() for variable in self.variables_uso]
+        self._guardar_coeficientes_propios()
+        faltantes = cantidad - len(self._coeficientes_propios)
+        self._coeficientes_propios.extend(["1"] * faltantes)
+        self._operacion_mostrada = None
         for widget in self.area_matrices.winfo_children():
             widget.destroy()
         self.entradas_matrices = []
         self.entradas_coeficientes = []
+        self.variables_uso = []
+        self.casillas_uso = []
 
         for indice_matriz in range(cantidad):
             nombre = chr(ord("A") + indice_matriz)
@@ -205,6 +259,27 @@ class VistaOperacionesMatrices(ctk.CTkToplevel):
             panel.pack(fill="x", padx=8, pady=6)
             encabezado = ctk.CTkFrame(panel, fg_color="transparent")
             encabezado.pack(fill="x", padx=8, pady=(6, 2))
+            variable_uso = ctk.BooleanVar(
+                master=self,
+                value=(
+                    usos_anteriores[indice_matriz]
+                    if indice_matriz < len(usos_anteriores)
+                    else True
+                ),
+            )
+            casilla = ctk.CTkCheckBox(
+                encabezado,
+                text="Usar",
+                width=70,
+                variable=variable_uso,
+                command=self._actualizar_coeficientes,
+                text_color=TEXTO_CLARO,
+                fg_color=ACENTO,
+                hover_color="#b30000",
+            )
+            casilla.pack(side="left", padx=(0, 8))
+            self.variables_uso.append(variable_uso)
+            self.casillas_uso.append(casilla)
             ctk.CTkLabel(
                 encabezado,
                 text=f"Matriz {nombre} ({filas} × {columnas})",
@@ -215,10 +290,7 @@ class VistaOperacionesMatrices(ctk.CTkToplevel):
                 encabezado, text="Coeficiente:", text_color=TEXTO_CLARO
             ).pack(side="left", padx=(18, 4))
             coeficiente = ctk.CTkEntry(encabezado, width=75, justify="center")
-            if indice_matriz < len(coeficientes_anteriores):
-                coeficiente.insert(0, coeficientes_anteriores[indice_matriz])
-            else:
-                coeficiente.insert(0, "1")
+            coeficiente.bind("<KeyRelease>", self._actualizar_expresion, add="+")
             coeficiente.pack(side="left")
             self.entradas_coeficientes.append(coeficiente)
 
@@ -244,9 +316,21 @@ class VistaOperacionesMatrices(ctk.CTkToplevel):
         self._actualizar_coeficientes()
         return True
 
-    def _leer_matrices(self):
+    def _leer_seleccion(self):
+        indices = self._indices_seleccionados()
+        operacion = self.menu_operacion.get()
+        minimo = 1 if operacion == "Combinación lineal" else 2
+        if len(indices) < minimo:
+            cantidad = "una matriz" if minimo == 1 else "dos matrices"
+            raise ValueError(
+                f"⚠ {operacion}: marque «Usar» en al menos {cantidad}."
+            )
+        return indices
+
+    def _leer_matrices(self, indices):
         matrices = []
-        for indice_matriz, entradas in enumerate(self.entradas_matrices):
+        for indice_matriz in indices:
+            entradas = self.entradas_matrices[indice_matriz]
             nombre = chr(ord("A") + indice_matriz)
             matriz = []
             for indice_fila, entradas_fila in enumerate(entradas):
@@ -264,9 +348,10 @@ class VistaOperacionesMatrices(ctk.CTkToplevel):
             matrices.append(matriz)
         return matrices
 
-    def _leer_coeficientes(self):
+    def _leer_coeficientes(self, indices):
         coeficientes = []
-        for indice, entrada in enumerate(self.entradas_coeficientes):
+        for indice in indices:
+            entrada = self.entradas_coeficientes[indice]
             valor = conv.convertir_a_racional(entrada.get())
             if valor is None:
                 marcar_error_campo(entrada)
@@ -275,9 +360,9 @@ class VistaOperacionesMatrices(ctk.CTkToplevel):
             coeficientes.append(valor)
         return coeficientes
 
-    def _expresion_operacion(self, coeficientes):
+    def _expresion_operacion(self, coeficientes, indices):
         terminos = []
-        for indice, coeficiente in enumerate(coeficientes):
+        for indice, coeficiente in zip(indices, coeficientes):
             if coeficiente == 0:
                 continue
             nombre = chr(ord("A") + indice)
@@ -293,8 +378,9 @@ class VistaOperacionesMatrices(ctk.CTkToplevel):
 
     def calcular(self):
         try:
-            matrices = self._leer_matrices()
-            coeficientes = self._leer_coeficientes()
+            indices = self._leer_seleccion()
+            matrices = self._leer_matrices(indices)
+            coeficientes = self._leer_coeficientes(indices)
             resultado = operaciones.combinar_matrices_elemento_a_elemento(
                 matrices, coeficientes
             )
@@ -303,13 +389,14 @@ class VistaOperacionesMatrices(ctk.CTkToplevel):
             return False
 
         formato = "Fracciones" if self.menu_formato.get() == "Fracciones" else "Decimales"
+        expresion = self._expresion_operacion(coeficientes, indices)
         lineas = [
             "OPERACIONES CON MATRICES RECTANGULARES",
-            f"Operación: {self._expresion_operacion(coeficientes)}",
+            f"Operación: {expresion}",
             "Se combinan los elementos que ocupan la misma posición.",
             "",
         ]
-        for indice, matriz in enumerate(matrices):
+        for indice, matriz in zip(indices, matrices):
             nombre = chr(ord("A") + indice)
             lineas.extend(
                 [
@@ -320,7 +407,7 @@ class VistaOperacionesMatrices(ctk.CTkToplevel):
             )
         lineas.extend(
             [
-                f"Resultado ({self._expresion_operacion(coeficientes)}):",
+                f"Resultado ({expresion}):",
                 visualizacion.matriz_a_string(resultado, formato),
             ]
         )

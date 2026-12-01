@@ -756,6 +756,100 @@ class SmallScreenLayoutTests(_ConTk):
         self.assertIn("[ 2   8   11 ]", salida_combinacion)
         vista.al_cerrar()
 
+    def _vista_operaciones_abc(self):
+        from core.ui.vista_operaciones_matrices import VistaOperacionesMatrices
+
+        vista = VistaOperacionesMatrices(self.root)
+        vista.geometry("+-4000+-4000")
+        for campo, valor in (
+            (vista.entrada_filas, "1"),
+            (vista.entrada_columnas, "2"),
+            (vista.entrada_cantidad, "3"),
+        ):
+            campo.delete(0, "end")
+            campo.insert(0, valor)
+        self.assertTrue(vista.generar_matrices())
+        for entradas, valores in zip(
+            vista.entradas_matrices, (("1", "2"), ("10", "20"), ("100", "200"))
+        ):
+            for entrada, valor in zip(entradas[0], valores):
+                entrada.insert(0, valor)
+        return vista
+
+    def _operar(self, vista, operacion, usar):
+        vista.menu_operacion.set(operacion)
+        vista._al_cambiar_operacion(operacion)
+        for nombre, casilla in zip("ABC", vista.casillas_uso):
+            if bool(casilla.get()) != (nombre in usar):
+                casilla.toggle()
+        calculado = vista.calcular()
+        return calculado, vista.texto_resultado.get("1.0", "end")
+
+    def test_operaciones_basicas_permiten_elegir_las_matrices(self):
+        vista = self._vista_operaciones_abc()
+        casos = (
+            ("Suma", "AC", "A + C", "[ 101   202 ]"),
+            ("Suma", "BC", "B + C", "[ 110   220 ]"),
+            ("Suma", "ABC", "A + B + C", "[ 111   222 ]"),
+            ("Resta", "BC", "B − C", "[ -90   -180 ]"),
+            ("Resta", "AC", "A − C", "[ -99   -198 ]"),
+        )
+        for operacion, usar, expresion, esperado in casos:
+            with self.subTest(expresion=expresion):
+                calculado, salida = self._operar(vista, operacion, usar)
+                self.assertTrue(calculado)
+                self.assertIn(f"Resultado ({expresion}):\n{esperado}", salida)
+                self.assertEqual(
+                    vista.etiqueta_operacion.cget("text"), f"Operación: {expresion}"
+                )
+        vista.al_cerrar()
+
+    def test_operaciones_basicas_ignoran_y_conservan_matrices_sin_marcar(self):
+        vista = self._vista_operaciones_abc()
+        vista.entradas_matrices[1][0][0].delete(0, "end")
+        self.assertTrue(self._operar(vista, "Suma", "AC")[0])
+        calculado, salida = self._operar(vista, "Suma", "AB")
+        self.assertFalse(calculado)
+        self.assertIn("B[1,1]", salida)
+        self._operar(vista, "Suma", "AC")
+        self.assertTrue(vista.generar_matrices())
+        self.assertEqual([bool(v.get()) for v in vista.variables_uso], [True, False, True])
+        self.assertEqual(vista.entradas_matrices[1][0][1].get(), "20")
+        vista.al_cerrar()
+
+    def test_operaciones_basicas_avisan_si_faltan_matrices_marcadas(self):
+        vista = self._vista_operaciones_abc()
+        for operacion, usar, aviso in (
+            ("Suma", "A", "al menos dos matrices"),
+            ("Resta", "C", "al menos dos matrices"),
+            ("Combinación lineal", "", "al menos una matriz"),
+        ):
+            with self.subTest(operacion=operacion):
+                calculado, salida = self._operar(vista, operacion, usar)
+                self.assertFalse(calculado)
+                self.assertIn(aviso, salida)
+        vista.al_cerrar()
+
+    def test_operaciones_basicas_combinan_una_sola_matriz_y_recuerdan_coeficientes(self):
+        vista = self._vista_operaciones_abc()
+        vista.menu_operacion.set("Combinación lineal")
+        vista._al_cambiar_operacion("Combinación lineal")
+        for entrada, valor in zip(vista.entradas_coeficientes, ("2", "5", "-3")):
+            entrada.delete(0, "end")
+            entrada.insert(0, valor)
+        calculado, salida = self._operar(vista, "Combinación lineal", "A")
+        self.assertTrue(calculado)
+        self.assertIn("Resultado (2·A):\n[ 2   4 ]", salida)
+        self.assertNotIn("Matriz B:", salida)
+        # Pasar por Suma y regenerar no pierde los coeficientes escritos.
+        self._operar(vista, "Suma", "AB")
+        self.assertTrue(vista.generar_matrices())
+        calculado, salida = self._operar(vista, "Combinación lineal", "AC")
+        self.assertTrue(calculado)
+        self.assertIn("Resultado (2·A − 3·C):\n[ -298   -596 ]", salida)
+        self.assertEqual(vista.entradas_coeficientes[1].get(), "5")
+        vista.al_cerrar()
+
     def test_operaciones_basicas_se_abren_desde_matrices_y_conservan_el_modulo(self):
         from core.ui.vista_matriz import VistaMatriz
 

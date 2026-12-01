@@ -75,10 +75,10 @@ CONTENIDO = {
     "operaciones_matrices": {
         "titulo": "Operaciones entre matrices",
         "para_que": "Calcular sumas, restas y combinaciones lineales de matrices rectangulares.",
-        "datos": "Indique filas, columnas y cantidad de matrices; pulse «Generar matrices» y escriba sus elementos. Elija Suma, Resta o Combinación lineal. Para esta última, escriba el coeficiente de cada matriz.",
+        "datos": "Indique filas, columnas y cantidad de matrices; pulse «Generar matrices» y escriba sus elementos. Elija Suma, Resta o Combinación lineal y marque «Usar» en las matrices con las que desea operar (por ejemplo, solo A y C para A + C). En Resta, a la primera matriz marcada se le restan las demás. En Combinación lineal, escriba el coeficiente de cada matriz marcada.",
         "formatos": NUMEROS_EXACTOS,
         "ejemplo": "A = [[1, -2], [0, 4]], B = [[3, 1], [2, -2]]: A + B = [[4, -1], [2, 2]] y A - B = [[-2, -3], [-2, 6]].",
-        "restricciones": "Todas las matrices deben tener las mismas dimensiones. La cantidad admitida es de 2 a 10 matrices.",
+        "restricciones": "Todas las matrices deben tener las mismas dimensiones. La cantidad admitida es de 2 a 10 matrices. Suma y Resta necesitan al menos dos marcadas; Combinación lineal, una (por ejemplo, 2A). Las no marcadas pueden quedar vacías y conservan sus datos.",
         "salida": "La consola presenta la expresión, las matrices de entrada y la matriz resultante. «Fracciones» mantiene resultados exactos y «Decimales» cambia su presentación.",
     },
     "vector": {
