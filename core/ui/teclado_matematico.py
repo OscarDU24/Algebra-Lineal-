@@ -36,6 +36,15 @@ class TecladoMatematico(ctk.CTkToplevel):
         "x": "ᵡ",
         "e": "ᵉ",
     }
+    # Dentro de un exponente entre paréntesis (e^(x/2)) estos operadores forman
+    # parte de él; fuera de los paréntesis lo terminan (x²/3).
+    _OPERADORES_SUPERINDICE = {
+        "÷": "ᐟ",
+        "/": "ᐟ",
+        "×": "⁎",
+        "·": "⁎",
+        "*": "⁎",
+    }
 
     TECLAS = (
         (("7", "7"), ("8", "8"), ("9", "9"), ("×", "×"), ("÷", "÷"), ("(", "(")),
@@ -86,7 +95,7 @@ class TecladoMatematico(ctk.CTkToplevel):
         ).pack(anchor="w", padx=10, pady=(8, 4))
         self.estado = ctk.CTkLabel(
             panel,
-            text="Pulse xʸ y escriba el exponente; puede finalizarlo manualmente.",
+            text="Pulse xʸ y escriba el exponente. Para x/2 use paréntesis: (x÷2).",
             text_color=TEXTO_CLARO,
             wraplength=480,
         )
@@ -135,8 +144,9 @@ class TecladoMatematico(ctk.CTkToplevel):
             self.entrada.focus_set()
         elif valor == "⌫":
             self._borrar_caracter()
-        elif valor in {"×", "·", "÷", "*", "/"}:
-            self._finalizar_exponente()
+        elif valor in self._OPERADORES_SUPERINDICE:
+            if not (self.modo_exponente and self._parentesis_abiertos()):
+                self._finalizar_exponente()
             self._insertar(valor)
         elif (
             valor in {"+", "-", "−"}
@@ -149,10 +159,8 @@ class TecladoMatematico(ctk.CTkToplevel):
             self._finalizar_exponente()
             self._insertar(valor)
         else:
-            cerrar_exponente = self.modo_exponente and valor == ")"
             self._insertar(valor)
-            if cerrar_exponente:
-                self._finalizar_exponente()
+            self._finalizar_si_cerro_parentesis(valor)
 
     def _vincular_entrada(self, entrada):
         if self._entrada_bind_id is not None:
@@ -174,6 +182,12 @@ class TecladoMatematico(ctk.CTkToplevel):
                 return "break"
             return None
 
+        if evento.char in self._OPERADORES_SUPERINDICE:
+            if self._parentesis_abiertos():
+                self._insertar(evento.char)
+                return "break"
+            self._finalizar_exponente()
+            return None
         if (
             evento.char in {"+", "-", "−"}
             and not self._signo_dentro_del_exponente()
@@ -182,28 +196,43 @@ class TecladoMatematico(ctk.CTkToplevel):
             return None
         if evento.char in self._CARACTERES_SUPERINDICE:
             self._insertar(evento.char)
-            if evento.char == ")":
-                self._finalizar_exponente()
+            self._finalizar_si_cerro_parentesis(evento.char)
             return "break"
         if evento.char and evento.char.isprintable():
             self._finalizar_exponente()
         return None
 
-    def _signo_dentro_del_exponente(self):
+    def _finalizar_si_cerro_parentesis(self, valor):
+        """Termina el exponente al cerrar su último paréntesis, no los internos."""
+        if (
+            self.modo_exponente
+            and valor == ")"
+            and self._parentesis_abiertos() <= 0
+        ):
+            self._finalizar_exponente()
+
+    def _exponente_antes_del_cursor(self):
         posicion = self.entrada.index("insert")
         prefijo = self.entrada.get()[:posicion]
         caracteres = set(self._CARACTERES_SUPERINDICE.values())
+        caracteres.update(self._OPERADORES_SUPERINDICE.values())
         exponente = []
         for caracter in reversed(prefijo):
             if caracter not in caracteres:
                 break
             exponente.append(caracter)
         exponente.reverse()
+        return exponente
+
+    def _parentesis_abiertos(self):
+        exponente = self._exponente_antes_del_cursor()
+        return exponente.count("⁽") - exponente.count("⁾")
+
+    def _signo_dentro_del_exponente(self):
+        exponente = self._exponente_antes_del_cursor()
         if not exponente:
             return True
-        apertura = exponente.count("⁽")
-        cierre = exponente.count("⁾")
-        return apertura > cierre or exponente[-1] in {"⁽", "⁺", "⁻"}
+        return self._parentesis_abiertos() > 0 or exponente[-1] in {"⁽", "⁺", "⁻"}
 
     def _activar_exponente(self):
         if self.modo_exponente:
@@ -230,7 +259,10 @@ class TecladoMatematico(ctk.CTkToplevel):
 
     def _actualizar_estado(self):
         if self.modo_exponente:
-            texto = "Modo exponente activo · pulse «Finalizar exp.» al terminar."
+            texto = (
+                "Modo exponente activo · use paréntesis para dividir, como (x÷2). "
+                "Pulse «Finalizar exp.» al terminar."
+            )
         else:
             texto = "Modo normal · pulse xʸ para escribir un exponente."
         self.estado.configure(text=texto)
@@ -244,7 +276,10 @@ class TecladoMatematico(ctk.CTkToplevel):
             inicio = self.entrada.index("insert")
         if self.modo_exponente:
             texto_visible = "".join(
-                self._CARACTERES_SUPERINDICE.get(caracter, caracter)
+                self._CARACTERES_SUPERINDICE.get(
+                    caracter,
+                    self._OPERADORES_SUPERINDICE.get(caracter, caracter),
+                )
                 for caracter in texto
             )
         else:

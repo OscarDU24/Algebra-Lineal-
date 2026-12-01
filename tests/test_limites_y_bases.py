@@ -87,7 +87,7 @@ class MensajesEvaluadorTests(unittest.TestCase):
         self.assertIn("ambiguo", _resultado("e(x)", "0"))
 
     def test_las_demas_formas_con_e_siguen_funcionando(self):
-        for funcion in ("e^(-x)", "e\u207b\u1d61", "exp(-x)", "e^-x", "e^(\u2212x)", "1/e^(x)"):
+        for funcion in ("e^(-x)", "e\u207b\u1d61", "exp(-x)", "e^-x", "e^(\u2212x)", "1/e^(x)", "1/eˣ"):
             with self.subTest(funcion=funcion):
                 self.assertAlmostEqual(_crear_funcion(funcion)(1), math.exp(-1), places=14)
         self.assertAlmostEqual(_crear_funcion("e*(x+1)")(1), 2 * math.e, places=14)

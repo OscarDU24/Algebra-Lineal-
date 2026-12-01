@@ -1186,6 +1186,71 @@ class FormatoSistemasTests(_ConTk):
         vista.al_cerrar()
 
 
+class TecladoMatematicoTests(_ConTk):
+    def setUp(self):
+        super().setUp()
+        from core.ui.ctk_compat import ctk
+        from core.ui.teclado_matematico import abrir_teclado_matematico
+
+        self.entrada = ctk.CTkEntry(self.root)
+        self.entrada.pack()
+        self.teclado = abrir_teclado_matematico(self.root, self.entrada)
+        self.teclado.geometry("+-4000+-4000")
+        self.root.update()
+
+    def _pulsar(self, *teclas):
+        self.teclado._accion("C")
+        for tecla in teclas:
+            self.teclado._accion(tecla)
+        return self.entrada.get()
+
+    def _valor(self, x):
+        from core.metodos_numericos.biseccion import _crear_funcion
+
+        return _crear_funcion(self.entrada.get())(x)
+
+    def test_division_dentro_del_exponente_con_parentesis(self):
+        import math
+
+        texto = self._pulsar(
+            "e", "POWER", "(", "x", "÷", "2", ")", "+", "sin(", "2", "x", ")", "−", "3"
+        )
+        self.assertEqual(texto, "e⁽ᵡᐟ²⁾+sin(2x)−3")  # Ejercicio 43
+        self.assertFalse(self.teclado.modo_exponente)
+        self.assertAlmostEqual(self._valor(2), math.e + math.sin(4) - 3, places=12)
+
+    def test_otros_exponentes_compuestos(self):
+        import math
+
+        casos = (
+            (("e", "POWER", "(", "1", "÷", "x", ")"), math.exp(1 / 3)),
+            (("e", "POWER", "(", "−", "x", "÷", "2", ")"), math.exp(-1.5)),
+            (("e", "POWER", "(", "2", "×", "x", "−", "1", ")"), math.exp(5)),
+            (("e", "POWER", "(", "(", "x", "+", "1", ")", "÷", "2", ")", "+", "1"), math.exp(2) + 1),
+            (("e", "POWER", "−", "x"), math.exp(-3)),
+        )
+        for teclas, esperado in casos:
+            with self.subTest(teclas=teclas):
+                self._pulsar(*teclas)
+                self.assertAlmostEqual(self._valor(3), esperado, places=10)
+
+    def test_sin_parentesis_el_operador_termina_el_exponente(self):
+        for operador, esperado in (("÷", 3.0), ("×", 27.0)):
+            with self.subTest(operador=operador):
+                texto = self._pulsar("x", "POWER", "2", operador, "3")
+                self.assertEqual(texto, f"x²{operador}3")
+                self.assertAlmostEqual(self._valor(3), esperado)
+
+    def test_teclado_fisico_usa_las_mismas_reglas(self):
+        self._pulsar("e", "POWER", "(", "x")
+        evento = mock.Mock(char="/")
+        self.assertEqual(self.teclado._procesar_tecla(evento), "break")
+        self.assertEqual(self.entrada.get(), "e⁽ᵡᐟ")
+        self._pulsar("x", "POWER", "2")
+        self.assertIsNone(self.teclado._procesar_tecla(evento))
+        self.assertFalse(self.teclado.modo_exponente)
+
+
 class CopiarTests(_ConTk):
     def test_copiar_sin_y_con_resultados(self):
         from core.ui.zoom_resultados import crear_consola_resultados, escribir_consola
