@@ -62,7 +62,7 @@ CONTENIDO = {
         "formatos": NUMEROS_EXACTOS,
         "ejemplo": "Abra «Operaciones Básicas de Matrices», pulse «Cargar ejemplo» y después «Resolver Sistema».",
         "restricciones": "Los resultados aproximados se indican como tales; los límites son estimaciones numéricas.",
-        "salida": "La consola de cada herramienta muestra primero el procedimiento y, al final, el resultado.",
+        "salida": "La consola de cada herramienta muestra primero el procedimiento y, al final, el resultado. Los ejercicios resueltos se guardan en «Historial»: «Cargar» llena las casillas y usted vuelve a pulsar el botón de calcular.",
     },
     "matriz": {
         "titulo": "Operaciones Básicas de Matrices",

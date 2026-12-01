@@ -4,6 +4,7 @@ from core.lineal import conversiones as conv
 from core.matriciales import operacionesMatriciales as operaciones
 from core.matriciales import visualizacionMatriciales as visualizacion
 from core.ui.ctk_compat import ctk
+from core.ui.historial_ui import guarda_en_historial
 from core.ui.navegacion import instalar_navegacion, marcar_error_campo
 from core.ui.tema import (
     ACENTO,
@@ -398,6 +399,7 @@ class VistaOperacionesMatrices(ctk.CTkToplevel):
                 terminos.append(f"{signo} {termino}")
         return " ".join(terminos) if terminos else "0"
 
+    @guarda_en_historial
     def calcular(self):
         try:
             indices = self._leer_seleccion()

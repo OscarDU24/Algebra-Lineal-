@@ -213,17 +213,6 @@ class ControladorRecorrido:
                 otro=self.elegir_otro_tutorial,
                 menu=self.ir_al_menu,
             )
-            if preparacion.requiere_preparacion():
-                ventana.panel_recorrido._botones_fin["menu"].configure(
-                    state="disabled"
-                )
-                ventana.panel_recorrido.descripcion.configure(
-                    text=(
-                        "Completa recorridos de tres módulos distintos para "
-                        "habilitar el Dashboard. Puedes seguir usando esta "
-                        "herramienta o elegir otro tutorial."
-                    )
-                )
 
     def salir(self):
         if not self.activo:
@@ -267,8 +256,6 @@ class ControladorRecorrido:
         self._cerrar_vista("otro")
 
     def ir_al_menu(self):
-        if preparacion.requiere_preparacion():
-            return
         self.dashboard._ficha_retorno = None
         self._cerrar_vista("menu")
 

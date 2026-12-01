@@ -5,6 +5,7 @@
 import tkinter as tk
 
 from core.ui.ctk_compat import ctk
+from core.ui.historial_ui import guarda_en_historial
 from core.ui.audio_manager import reproducir_sonido_error
 from core.ui.zoom_resultados import crear_consola_resultados, escribir_consola
 from core.ui.navegacion import (
@@ -479,6 +480,7 @@ class VistaSistemasNumericos(ctk.CTkToplevel):
     # ========================================================
     # EJECUCIÓN DE CADA MÓDULO
     # ========================================================
+    @guarda_en_historial
     def ejecutar_decimal_a_base(self):
         try:
             numero = op_num.parsear_decimal(self.entry_decimal.get())
@@ -500,6 +502,7 @@ class VistaSistemasNumericos(ctk.CTkToplevel):
         if self._recorrido is not None:
             self._recorrido.calculo_completado(reporte)
 
+    @guarda_en_historial
     def ejecutar_base_a_decimal(self):
         nombre_origen = self.selector_origen.get()
         base_origen = op_num.SISTEMAS[nombre_origen]
@@ -518,6 +521,7 @@ class VistaSistemasNumericos(ctk.CTkToplevel):
             f"=== PROCEDIMIENTO (combinación lineal) ===\n{procedimiento}"
         )
 
+    @guarda_en_historial
     def ejecutar_conversion_romana(self):
         entrada = self.entry_numero_romano.get()
         if self.selector_modo_romano.get() == "Arábigo → Romano":

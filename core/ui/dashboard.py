@@ -18,6 +18,8 @@ class Dashboard:
         self.fuente_tarjetas = "Segoe UI"
         self.fuente_menu = "Segoe UI"
         self.ventana_activa = None
+        # Permite al historial abrir otro módulo para cargar un ejercicio.
+        self.root._dashboard = self
         self.tarjetas = []
         self._tarjeta_resaltada = None
         self._bienvenida_dashboard = None

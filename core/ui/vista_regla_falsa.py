@@ -13,6 +13,7 @@ from core.ui.navegacion import (
     rellenar,
 )
 from core.ui.ctk_compat import ctk
+from core.ui.historial_ui import guarda_en_historial
 from core.ui.teclado_matematico import (
     abrir_teclado_matematico,
     cerrar_teclado_matematico,
@@ -154,6 +155,7 @@ class VistaReglaFalsa(ctk.CTkFrame):
             self.funcion_var,
         )
 
+    @guarda_en_historial
     def resolver(self):
         try:
             resultado = regla_falsa.resolver_regla_falsa(

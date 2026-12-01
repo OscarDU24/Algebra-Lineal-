@@ -5,6 +5,7 @@
 import logging
 
 from core.ui.ctk_compat import ctk
+from core.ui.historial_ui import guarda_en_historial, registrar
 from core.ui.audio_manager import reproducir_sonido_error
 from core.ui.zoom_resultados import crear_consola_resultados, escribir_consola
 from core.ui.navegacion import (
@@ -111,6 +112,8 @@ class VistaMatricial(ctk.CTkToplevel):
         self.matriz_entries = []
         self.matrices_entradas = []
         self._operaciones_ejemplo = None
+        # Escalares de la última combinación lineal (para el historial).
+        self._escalares_combinacion = []
 
         # Entradas de los vectores
         self.vector_entries = []
@@ -952,6 +955,8 @@ class VistaMatricial(ctk.CTkToplevel):
                     vis.vector_a_string(resultado, "b", formato)
                 ]
                 self.mostrar_resultado("\n".join(salida))
+                self._escalares_combinacion = [e.get().strip() for e in entradas]
+                registrar(self, "escalares")
                 ventana.destroy()
             except ValueError:
                 self.mostrar_resultado("Error: ingrese escalares válidos.")
@@ -1192,6 +1197,7 @@ class VistaMatricial(ctk.CTkToplevel):
     # ACCION PRINCIPAL
     # ========================================================
 
+    @guarda_en_historial
     def accion_calcular(self):
         try:
             operacion = self.menu_operacion.get()

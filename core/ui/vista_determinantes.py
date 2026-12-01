@@ -1,6 +1,7 @@
 """Interfaz de HeyAlgb para el cálculo de determinantes."""
 
 from core.ui.ctk_compat import ctk
+from core.ui.historial_ui import guarda_en_historial
 from core.ui.audio_manager import reproducir_sonido_error
 from core.ui.zoom_resultados import crear_consola_resultados, escribir_consola
 from core.ui.navegacion import (
@@ -268,6 +269,7 @@ class VistaDeterminantes(ctk.CTkToplevel):
             )
         self._escribir_eficiencia(texto)
 
+    @guarda_en_historial
     def calcular(self):
         try:
             matriz = self._leer_matriz()

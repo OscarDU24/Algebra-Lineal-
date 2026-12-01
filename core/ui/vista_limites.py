@@ -3,6 +3,7 @@
 # ============================================================
 
 from core.ui.ctk_compat import ctk
+from core.ui.historial_ui import guarda_en_historial
 from core.ui.audio_manager import reproducir_sonido_error
 from core.ui.zoom_resultados import crear_consola_resultados, escribir_consola
 from core.ui.navegacion import (
@@ -137,6 +138,7 @@ class VistaLimites(ctk.CTkToplevel):
     # ========================================================
     # EJECUCIÓN LÓGICA
     # ========================================================
+    @guarda_en_historial
     def ejecutar_calculo(self):
         funcion = self.entry_fx.get().strip()
         punto = self.entry_c.get().strip()

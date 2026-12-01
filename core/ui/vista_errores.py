@@ -5,6 +5,7 @@ from core.metodos_numericos import verificacion_matriz
 from core.ui.audio_manager import reproducir_sonido_error
 from core.ui.zoom_resultados import crear_consola_resultados, escribir_consola
 from core.ui.ctk_compat import ctk
+from core.ui.historial_ui import guarda_en_historial
 from core.ui.tema import (
     FONDO_CALCULADORA,
     TEXTO_CLARO,
@@ -203,6 +204,7 @@ class VistaErrores(ctk.CTkFrame):
         self.entrada_matriz.insert("1.0", texto)
         self.calcular_verificacion()
 
+    @guarda_en_historial
     def calcular_verificacion(self):
         try:
             matriz = verificacion_matriz.parsear_matriz(
@@ -237,6 +239,7 @@ class VistaErrores(ctk.CTkFrame):
         setattr(self, f"campo_{clave}", campo)
         return campo
 
+    @guarda_en_historial
     def calcular_errores(self):
         try:
             resultado = op_errores.calcular_errores(
@@ -259,6 +262,7 @@ class VistaErrores(ctk.CTkFrame):
             texto = f"ERROR: {error}"
         self._mostrar(self.salida_errores, texto)
 
+    @guarda_en_historial
     def calcular_propagacion(self):
         try:
             resultado = op_errores.propagar_error(
@@ -277,6 +281,7 @@ class VistaErrores(ctk.CTkFrame):
             texto = f"ERROR: {error}"
         self._mostrar(self.salida_propagacion, texto)
 
+    @guarda_en_historial
     def calcular_redondeo(self):
         try:
             decimales = int(self.campo_k.get())

@@ -7,6 +7,7 @@ from core.metodos_numericos import metodo_secante
 from core.metodos_numericos import newton_raphson
 from core.ui.audio_manager import reproducir_sonido_error
 from core.ui.ctk_compat import ctk
+from core.ui.historial_ui import guarda_en_historial
 from core.ui.zoom_resultados import crear_consola_resultados, escribir_consola
 from core.ui.teclado_matematico import abrir_teclado_matematico, cerrar_teclado_matematico
 from core.ui.tema import (
@@ -230,6 +231,7 @@ class VistaMetodosAbiertos(ctk.CTkFrame):
             )
         )
 
+    @guarda_en_historial
     def resolver(self, forzar=False):
         self.boton_forzar.pack_forget()
         try:

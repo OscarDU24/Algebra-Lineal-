@@ -13,6 +13,7 @@ from core.ui.navegacion import (
     rellenar,
 )
 from core.ui.ctk_compat import ctk
+from core.ui.historial_ui import guarda_en_historial
 from core.ui.tema import (
     ACENTO,
     FONDO_CALCULADORA,
@@ -168,6 +169,7 @@ class VistaBiseccion(ctk.CTkFrame):
             self.funcion_var,
         )
 
+    @guarda_en_historial
     def resolver(self):
         try:
             extremo_a = biseccion._convertir_finito(

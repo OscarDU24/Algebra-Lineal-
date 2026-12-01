@@ -253,6 +253,19 @@ Alcance: solo experiencia de usuario. Los módulos matemáticos (`core/lineal`,
 **Pruebas añadidas**
 - `tests/test_ux_navegacion.py` (15 casos): preferencias (archivo ausente, dañado o con tipos incorrectos, y ubicación fuera del repositorio), contenido completo de la ayuda, ejemplos contra el código, Volver con y sin cambios, teclas de navegación, ayuda única, Cargar ejemplo, error por campo, copiar y limpiar sin afectar el zoom, recorrido de la bienvenida y silencio de efectos.
 
+### Historial de ejercicios (SQLite)
+
+- `core/historial.py`: base local, sin duplicados (huella única), máximo 500 por
+  módulo. Si el archivo se daña se aparta y se crea otro; si no se puede escribir,
+  la calculadora sigue funcionando.
+- `core/ui/historial_modulos.py`: cómo lee y llena sus casillas cada uno de los 12
+  módulos. `core/ui/historial_ui.py`: guardado automático y ventana «Historial».
+- No se cambió ningún algoritmo. `main.py` activa el guardado; las pruebas no
+  escriben en la carpeta del usuario.
+- Límites: «Punto flotante» no se guarda (no tiene datos) y en «Combinación lineal»
+  de Ecuaciones Matriciales los escalares se vuelven a escribir en su ventana.
+- `tests/test_historial.py` (27 casos).
+
 ### Pendientes y hallazgos para el equipo
 
 - **Escalado de Windows al 150 %:** en una pantalla de 1080 p, el contenido de la mayoría de las ventanas mide más que el alto disponible. Las áreas de datos ya tienen scroll, pero los controles inferiores pueden quedar fuera. Resolverlo requiere poner el contenido de cada vista en un contenedor con desplazamiento: es un cambio mayor, que se propone como tarea aparte.

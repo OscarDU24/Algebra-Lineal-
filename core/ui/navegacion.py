@@ -162,7 +162,7 @@ def instalar_navegacion(
     opciones_ejemplo=None,
     al_seleccionar_ejemplo=None,
 ):
-    """Añade la barra «Volver · Ayuda · Cargar ejemplo» arriba de la ventana.
+    """Añade la barra «Volver · Historial · Ayuda · Cargar ejemplo» arriba de la ventana.
 
     ``clave_ayuda`` es una clave de ``core.ui.ayuda.CONTENIDO`` o una función
     sin argumentos que la devuelve (para ventanas con varios paneles).
@@ -217,6 +217,24 @@ def instalar_navegacion(
     )
     boton_ayuda.pack(side="right")
     barra.boton_ayuda = boton_ayuda
+
+    # Importación tardía: las vistas importan este módulo y el historial.
+    from core.ui.historial_modulos import adaptador_de
+
+    barra.boton_historial = None
+    if adaptador_de(ventana) is not None:
+        from core.ui.historial_ui import abrir_historial, recordar_inicial
+
+        boton_historial = ctk.CTkButton(
+            barra,
+            text="Historial",
+            width=100,
+            command=lambda: abrir_historial(ventana),
+            **estilo,
+        )
+        boton_historial.pack(side="right", padx=(0, 8))
+        barra.boton_historial = boton_historial
+        recordar_inicial(ventana)
     if opciones_ejemplo is not None:
         if al_seleccionar_ejemplo is None:
             raise ValueError(

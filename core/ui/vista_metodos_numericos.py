@@ -575,6 +575,9 @@ class VistaMetodosNumericos(ctk.CTkToplevel):
 
                 panel = VistaErrores(self.contenedor)
             self._paneles[operacion] = panel
+            from core.ui.historial_ui import recordar_inicial
+
+            recordar_inicial(self, panel=operacion)
         self._operacion_activa = operacion
         self._paneles[operacion].pack(fill="both", expand=True)
 

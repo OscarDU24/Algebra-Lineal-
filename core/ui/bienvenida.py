@@ -183,8 +183,8 @@ class CentroAprendizaje(ctk.CTkFrame):
                     f"Preparación inicial: {len(completados)}/"
                     f"{len(preparacion.MODULOS_REQUERIDOS)} módulos completados.\n"
                     f"Completados: {detalle}.\n"
-                    "Puedes explorar las calculadoras; completa los tres "
-                    "recorridos para habilitar el Dashboard."
+                    "Te recomendamos los tres recorridos, pero puedes ir al "
+                    "menú principal cuando quieras."
                 ),
                 text_color=TEXTO_CLARO,
                 font=("Segoe UI", 13),
@@ -271,14 +271,12 @@ class CentroAprendizaje(ctk.CTkFrame):
             text_color=TEXTO_CLARO,
             fg_color=ACENTO,
             hover_color="#b30000",
-            state="disabled" if self._modo_preparacion else "normal",
         )
         self._check_mostrar_inicio.pack(side="left", pady=6)
         self._boton_menu = ctk.CTkButton(
             acciones,
             text="Ir al menú principal",
             command=self.omitir,
-            state="disabled" if self._modo_preparacion else "normal",
             **estilo_boton_secundario(),
         )
         self._boton_menu.pack(side="right", pady=6)
@@ -440,8 +438,6 @@ class CentroAprendizaje(ctk.CTkFrame):
             )
 
     def _guardar_preferencia(self):
-        if self._modo_preparacion or preparacion.requiere_preparacion():
-            return False
         guardada = preparacion.guardar_preferencia(
             bool(self.var_mostrar_inicio.get())
         )
@@ -472,8 +468,6 @@ class CentroAprendizaje(ctk.CTkFrame):
             )
 
     def omitir(self):
-        if self._modo_preparacion or preparacion.requiere_preparacion():
-            return
         self._cerrar_y_continuar(self._al_omitir)
 
     def _cerrar_y_continuar(self, continuar, *argumentos):
@@ -673,11 +667,8 @@ def mostrar_bienvenida_si_corresponde(
     al_omitir=None,
     al_abrir_modulo=None,
 ):
-    """Muestra el centro si hay preparación pendiente o se solicitó al inicio."""
-    if not (
-        preparacion.requiere_preparacion()
-        or preparacion.mostrar_centro_al_iniciar()
-    ):
+    """Muestra el centro si se solicitó al inicio."""
+    if not preparacion.mostrar_centro_al_iniciar():
         return None
     return abrir_bienvenida(
         raiz, al_comenzar, al_omitir, al_abrir_modulo

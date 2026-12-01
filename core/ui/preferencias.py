@@ -23,6 +23,7 @@ PREDETERMINADAS = {
     "ultimo_modulo_utilizado": "Ninguno",
     "volumen_musica": 50,
     "volumen_efectos": 45,
+    "historial_habilitado": True,
 }
 CLAVES_VOLUMEN = {"volumen_musica", "volumen_efectos"}
 

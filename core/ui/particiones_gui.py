@@ -18,6 +18,7 @@ from core.ui.navegacion import (
     rellenar,
 )
 from core.ui.ctk_compat import ctk
+from core.ui.historial_ui import guarda_en_historial
 from core.lineal.conversiones import normalizar_signo_menos
 from core.ui.tema import (
     FONDO_CALCULADORA,
@@ -449,6 +450,7 @@ class VistaParticiones(ctk.CTkToplevel):
             ])
         return "\n".join(lineas)
 
+    @guarda_en_historial
     def calcular(self):
         try:
             operacion = self.menu_operacion.get()

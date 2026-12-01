@@ -4,6 +4,7 @@ import sys
 import tkinter as tk
 from PIL import Image, ImageTk
 
+from core import historial
 from core.ui import preferencias
 from core.ui import preparacion
 from core.ui.audio_manager import AudioManager
@@ -53,6 +54,7 @@ def main():
     # Las preferencias viven en la carpeta de configuración del usuario; si el
     # archivo falta o está dañado se usan los valores predeterminados.9
     preferencias_usuario = preferencias.cargar()
+    historial.activar()
     audio = AudioManager()
     audio.establecer_volumen_musica(preferencias_usuario["volumen_musica"] / 100)
     audio.establecer_volumen_efectos(preferencias_usuario["volumen_efectos"] / 100)
@@ -64,10 +66,7 @@ def main():
 
     def mostrar_dashboard():
         dashboard["vista"] = Dashboard(root, audio, al_volver_inicio=mostrar_portada)
-        if (
-            preparacion.requiere_preparacion()
-            or preparacion.mostrar_centro_al_iniciar()
-        ):
+        if preparacion.mostrar_centro_al_iniciar():
             dashboard["vista"].abrir_guia()
 
     def iniciar_dashboard():

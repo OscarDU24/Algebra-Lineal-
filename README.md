@@ -178,12 +178,11 @@ consola. Ninguno de los dos recalcula ni cambia el zoom.
   ejecución, lectura, copia y zoom. La finalización se registra solo al completar el
   recorrido; repetir un módulo no aumenta el progreso.
 - En una instalación sin tres módulos completados, la preparación inicial muestra
-  el progreso y mantiene bloqueado el acceso al Dashboard. Se puede explorar una
-  calculadora sin completar un recorrido; al volver, se conserva la ficha de origen.
+  el progreso y recomienda los recorridos, pero no son obligatorios: se puede ir al
+  menú principal. Al explorar una calculadora y volver, se conserva la ficha de origen.
   El progreso y la preferencia de inicio están en
   `%APPDATA%\\HeyAlgb\\preparacion.json`, separados de las preferencias generales.
-  Al completar los tres módulos se habilitan el Dashboard y «Mostrar esta pantalla
-  al iniciar».
+  «Mostrar esta pantalla al iniciar» se puede desmarcar en cualquier momento.
 - Los demás módulos muestran «Recorrido guiado pendiente» y no prometen una
   demostración disponible.
 - El centro y la ayuda seleccionan iconos claros u oscuros desde
@@ -208,6 +207,21 @@ consola. Ninguno de los dos recalcula ni cambia el zoom.
 Las calculadoras se abren desde el Dashboard en ventanas secundarias. Mientras el
 usuario captura datos, las vistas de matrices, vectores, ecuaciones matriciales y
 sistemas muestran una previsualización de la estructura que se está construyendo.
+
+### Historial de ejercicios
+
+- Cada ejercicio resuelto sin errores se guarda solo en una base SQLite local,
+  `%APPDATA%\HeyAlgb\historial.db`, fuera del repositorio. No requiere internet
+  ni instalar nada: `sqlite3` viene con Python.
+- Se guardan la fecha, el módulo, el tipo, los datos y un resultado corto. El
+  procedimiento no se guarda: se vuelve a obtener al cargar y resolver.
+- El botón «Historial» de cada módulo muestra los últimos 30 («Ver más» trae
+  otros 30). «Cargar» llena las casillas sin calcular.
+- No hay duplicados: resolver otra vez el mismo ejercicio (0.5 equivale a 1/2)
+  actualiza el existente y lo deja primero. Máximo 500 por módulo.
+- «Guardar automáticamente» lo desactiva. Durante los recorridos guiados no se guarda.
+- Un módulo nuevo se integra con `@guarda_en_historial` en el método que calcula y
+  un adaptador en `core/ui/historial_modulos.py`.
 
 ### Previsualizaciones
 

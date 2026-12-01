@@ -1306,7 +1306,7 @@ class BienvenidaTests(_ConTk):
         self.assertTrue(preparacion.mostrar_centro_al_iniciar())
         self.assertEqual(acciones, ["omitir", "reabierta"])
 
-    def test_preparacion_bloquea_menu_y_explorar_calculadora_no_avanza(self):
+    def test_preparacion_no_bloquea_salir_y_explorar_calculadora_no_avanza(self):
         from core.ui import preparacion
         from core.ui.dashboard import Dashboard
 
@@ -1315,10 +1315,10 @@ class BienvenidaTests(_ConTk):
         dashboard.abrir_guia()
         guia = dashboard._bienvenida_dashboard
         self.assertTrue(guia._modo_preparacion)
-        self.assertEqual(guia._boton_menu.cget("state"), "disabled")
-        self.assertEqual(
-            guia._check_mostrar_inicio.cget("state"), "disabled"
-        )
+        self.assertEqual(guia._boton_menu.cget("state"), "normal")
+        self.assertEqual(guia._check_mostrar_inicio.cget("state"), "normal")
+        guia._check_mostrar_inicio.toggle()
+        self.assertFalse(preparacion.mostrar_centro_al_iniciar())
         self.assertIn("0/3 módulos completados", guia._pagina.winfo_children()[2].cget("text"))
         guia._mostrar_modulo("matriz")
         guia._abrir_modulo("matriz")
@@ -1329,13 +1329,16 @@ class BienvenidaTests(_ConTk):
         self.assertEqual(
             dashboard._bienvenida_dashboard._modulo[0], "matriz"
         )
-        dashboard._bienvenida_dashboard.omitir()
-        self.assertIsNotNone(dashboard._bienvenida_dashboard)
-        dashboard._bienvenida_dashboard.destroy()
-        dashboard._bienvenida_dashboard = None
+        dashboard._bienvenida_dashboard._mostrar_catalogo()
+        dashboard._bienvenida_dashboard._boton_menu.invoke()
+        self.assertIsNone(dashboard._bienvenida_dashboard)
+        self.assertTrue(dashboard.contenido.winfo_manager())
+        # Salir no cuenta como recorrido y la elección de inicio se respeta.
+        self.assertEqual(preparacion.cantidad_completada(), 0)
+        self.assertFalse(preparacion.mostrar_centro_al_iniciar())
         dashboard.desregistrar_fuentes()
 
-    def test_preparacion_se_desbloquea_al_completar_el_tercer_recorrido(self):
+    def test_preparacion_se_completa_al_terminar_el_tercer_recorrido(self):
         from core.ui import preparacion
         from core.ui.dashboard import Dashboard
 
@@ -1667,10 +1670,10 @@ class BienvenidaTests(_ConTk):
         self.assertEqual(preparacion.cantidad_completada(), 1)
         self.assertEqual(
             vista.panel_recorrido._botones_fin["menu"].cget("state"),
-            "disabled",
+            "normal",
         )
         self.assertIn(
-            "Completa recorridos de tres módulos",
+            "El resultado permanece disponible",
             vista.panel_recorrido.descripcion.cget("text"),
         )
         vista.panel_recorrido._botones_fin["usar"].invoke()
